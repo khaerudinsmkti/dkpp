@@ -335,6 +335,9 @@ export default function NpdIndex({
     // =========================================================================
     const [searchQuery, setSearchQuery] = useState('');
     const [filterSubId, setFilterSubId] = useState('ALL');
+    const [filterYear, setFilterYear] = useState<string>(() =>
+        String(new Date().getFullYear())
+    );
     const [filterMonth, setFilterMonth] = useState('ALL');
     const [expandedNpds, setExpandedNpds] = useState<Record<number, boolean>>(
         {}
@@ -889,6 +892,23 @@ export default function NpdIndex({
         );
     };
 
+    const availableNpdYears = useMemo(() => {
+        const yearSet = new Set<string>([String(new Date().getFullYear())]);
+        if (activeTahunAnggaran) {
+            yearSet.add(String(activeTahunAnggaran));
+        }
+        npds.forEach((n) => {
+            if (n.tahun_anggaran) {
+                yearSet.add(String(n.tahun_anggaran));
+            }
+            const yr = String(n.tanggal_npd || '').slice(0, 4);
+            if (/^\d{4}$/.test(yr)) {
+                yearSet.add(yr);
+            }
+        });
+        return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+    }, [npds, activeTahunAnggaran]);
+
     const filteredNpds = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return npds.filter((n) => {
@@ -896,6 +916,11 @@ export default function NpdIndex({
                 filterSubId === 'ALL' ||
                 String(n.sub_kegiatan_id) === filterSubId;
             if (!matchSub) return false;
+            const matchYear =
+                filterYear === 'ALL' ||
+                String(n.tahun_anggaran) === filterYear ||
+                String(n.tanggal_npd || '').slice(0, 4) === filterYear;
+            if (!matchYear) return false;
             const matchMonth =
                 filterMonth === 'ALL' ||
                 String(n.tanggal_npd || '').slice(5, 7) === filterMonth;
@@ -913,7 +938,7 @@ export default function NpdIndex({
                 )
             );
         });
-    }, [npds, searchQuery, filterSubId, filterMonth]);
+    }, [npds, searchQuery, filterSubId, filterYear, filterMonth]);
 
     return (
         <>
@@ -1973,6 +1998,29 @@ export default function NpdIndex({
                                 </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
+                                <div className="w-full sm:w-36">
+                                    <Select
+                                        value={filterYear}
+                                        onValueChange={setFilterYear}
+                                    >
+                                        <SelectTrigger className="h-9 bg-white text-xs">
+                                            <SelectValue placeholder="Filter Tahun" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">
+                                                Semua Tahun
+                                            </SelectItem>
+                                            {availableNpdYears.map((yr) => (
+                                                <SelectItem
+                                                    key={yr}
+                                                    value={yr}
+                                                >
+                                                    Tahun {yr}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                                 <div className="w-full sm:w-40">
                                     <Select
                                         value={filterMonth}

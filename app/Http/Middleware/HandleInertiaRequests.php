@@ -51,6 +51,7 @@ class HandleInertiaRequests extends Middleware
                     'role_slug' => ($hasRolesTable ? $user->role?->slug : null) ?? 'super-admin',
                     'role_color' => ($hasRolesTable ? $user->role?->color : null) ?? 'emerald',
                     'is_super_admin' => $hasRolesTable ? $user->isSuperAdmin() : true,
+                    'is_sppd_role' => $hasRolesTable ? $user->isSppdRole() : false,
                     'permissions' => $hasRolesTable ? $user->getEffectivePermissions() : \App\Models\Role::buildMatrix(['*' => 'all']),
                 ]) : null,
             ],

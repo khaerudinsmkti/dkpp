@@ -34,11 +34,23 @@ class RealisasiAnggaranController extends Controller
             ->value('is_murni_locked');
     }
 
+    public static function isPerubahanLocked(int $tahun): bool
+    {
+        return (bool) RealisasiAnggaranLock::where('tahun_anggaran', $tahun)
+            ->value('is_perubahan_locked');
+    }
+
     private function guardNotLocked(int $tahun, string $jenis): ?RedirectResponse
     {
         if ($jenis === 'murni' && self::isMurniLocked($tahun)) {
             return back()->withErrors([
-                'locked' => "Anggaran Murni TA {$tahun} sedang dikunci (read-only) karena Anggaran Perubahan sudah aktif. Buka kunci terlebih dahulu jika ingin mengubah data Murni.",
+                'locked' => "Anggaran Murni TA {$tahun} sedang dikunci (read-only). Buka kunci terlebih dahulu jika ingin mengubah data Murni.",
+            ]);
+        }
+
+        if ($jenis === 'perubahan' && self::isPerubahanLocked($tahun)) {
+            return back()->withErrors([
+                'locked' => "Anggaran Perubahan TA {$tahun} sedang dikunci (read-only). Buka kunci terlebih dahulu jika ingin mengubah data Perubahan.",
             ]);
         }
 
@@ -227,6 +239,11 @@ class RealisasiAnggaranController extends Controller
                 'locked_at' => $lockRecord->locked_at?->format('d M Y H:i'),
                 'locked_by' => $lockRecord->locked_by,
             ] : null,
+            'isPerubahanLocked' => (bool) ($lockRecord?->is_perubahan_locked ?? false),
+            'perubahanLockedInfo' => $lockRecord && $lockRecord->is_perubahan_locked ? [
+                'locked_at' => $lockRecord->perubahan_locked_at?->format('d M Y H:i'),
+                'locked_by' => $lockRecord->perubahan_locked_by,
+            ] : null,
             'murniCount' => $murniCount,
             'perubahanCount' => $perubahanCount,
         ]);
@@ -327,6 +344,9 @@ class RealisasiAnggaranController extends Controller
                         'is_murni_locked' => true,
                         'locked_at' => now(),
                         'locked_by' => $request->user()?->name ?? 'System',
+                        'is_perubahan_locked' => false,
+                        'perubahan_locked_at' => null,
+                        'perubahan_locked_by' => null,
                     ]
                 );
             }
@@ -346,33 +366,44 @@ class RealisasiAnggaranController extends Controller
     }
 
     /**
-     * Kunci / Buka Kunci Anggaran Murni untuk Tahun Anggaran tertentu.
+     * Kunci / Buka Kunci Anggaran Murni atau Anggaran Perubahan secara saling eksklusif (mutually exclusive)
+     * agar tidak pernah kedua-duanya terbuka bersamaan dan menghindari salah input.
      */
     public function toggleMurniLock(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'tahun_anggaran' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'jenis_anggaran' => ['nullable', 'in:murni,perubahan'],
             'locked' => ['required', 'boolean'],
         ]);
 
         $tahun = (int) $validated['tahun_anggaran'];
+        $jenis = self::normalizeJenis($validated['jenis_anggaran'] ?? 'murni');
         $locked = (bool) $validated['locked'];
+        $userName = $request->user()?->name ?? 'System';
+        $now = now();
+
+        // Saling eksklusif: jika satu dikunci -> satunya otomatis dibuka; jika satu dibuka -> satunya otomatis dikunci.
+        $murniLocked = $jenis === 'murni' ? $locked : ! $locked;
+        $perubahanLocked = ! $murniLocked;
 
         RealisasiAnggaranLock::updateOrCreate(
             ['tahun_anggaran' => $tahun],
             [
-                'is_murni_locked' => $locked,
-                'locked_at' => $locked ? now() : null,
-                'locked_by' => $locked ? ($request->user()?->name ?? 'System') : null,
+                'is_murni_locked' => $murniLocked,
+                'locked_at' => $murniLocked ? $now : null,
+                'locked_by' => $murniLocked ? $userName : null,
+                'is_perubahan_locked' => $perubahanLocked,
+                'perubahan_locked_at' => $perubahanLocked ? $now : null,
+                'perubahan_locked_by' => $perubahanLocked ? $userName : null,
             ]
         );
 
-        return back()->with(
-            'success',
-            $locked
-                ? "Anggaran Murni TA {$tahun} berhasil dikunci (read-only)."
-                : "Kunci Anggaran Murni TA {$tahun} berhasil dibuka."
-        );
+        $message = $murniLocked
+            ? "Anggaran Murni TA {$tahun} dikunci (read-only) dan Anggaran Perubahan otomatis dibuka."
+            : "Anggaran Perubahan TA {$tahun} dikunci (read-only) dan Anggaran Murni otomatis dibuka.";
+
+        return back()->with('success', $message);
     }
 
     /**

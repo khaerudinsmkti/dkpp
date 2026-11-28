@@ -263,7 +263,30 @@ export default function SppdLuarKotaIndex({
 
     // Langkah 1 (sama persis dengan SPPD Dalam Kota)
     const [selectedSubKegiatanId, setSelectedSubKegiatanId] = useState('');
-    const [selectedDpaId, setSelectedDpaId] = useState('');
+    const defaultActiveDpaId = useMemo(() => {
+        const active = dpas.find((d) => d.is_active);
+        return active ? String(active.id) : '';
+    }, [dpas]);
+
+    const [selectedDpaId, setSelectedDpaId] = useState(
+        () => defaultActiveDpaId
+    );
+
+    useEffect(() => {
+        if (!selectedDpaId && defaultActiveDpaId) {
+            setSelectedDpaId(defaultActiveDpaId);
+            return;
+        }
+        if (
+            selectedDpaId &&
+            defaultActiveDpaId &&
+            !dpas.some(
+                (d) => String(d.id) === String(selectedDpaId) && d.is_active
+            )
+        ) {
+            setSelectedDpaId(defaultActiveDpaId);
+        }
+    }, [dpas, defaultActiveDpaId, selectedDpaId]);
     const [targetBatchSelection, setTargetBatchSelection] = useState('NEW');
 
     // Langkah 2: Surat Dasar & Jadwal
@@ -298,6 +321,9 @@ export default function SppdLuarKotaIndex({
     // Table state (default rincian tersembunyi)
     const [searchQuery, setSearchQuery] = useState('');
     const [subKegiatanFilter, setSubKegiatanFilter] = useState<string>('ALL');
+    const [yearFilter, setYearFilter] = useState<string>(() =>
+        String(new Date().getFullYear())
+    );
     const [monthFilter, setMonthFilter] = useState<string>('ALL');
 
     const MONTH_FILTER_OPTIONS = [
@@ -471,6 +497,22 @@ export default function SppdLuarKotaIndex({
         );
     }, [participants]);
 
+    const availableYears = useMemo(() => {
+        const yearSet = new Set<string>([String(new Date().getFullYear())]);
+        sppdBatches.forEach((b) => {
+            b.items.forEach((it) => {
+                const yr = String(it.tanggal_berangkat || '').slice(0, 4);
+                if (/^\d{4}$/.test(yr)) {
+                    yearSet.add(yr);
+                }
+            });
+            if (b.dpa?.tahun_anggaran) {
+                yearSet.add(String(b.dpa.tahun_anggaran));
+            }
+        });
+        return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+    }, [sppdBatches]);
+
     const filteredBatches = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return sppdBatches.filter((b) => {
@@ -479,6 +521,16 @@ export default function SppdLuarKotaIndex({
                 String(b.sub_kegiatan_id ?? b.sub_kegiatan?.id ?? '') ===
                     subKegiatanFilter;
             if (!matchSub) return false;
+            const matchYear =
+                yearFilter === 'ALL' ||
+                b.items.some(
+                    (it) =>
+                        String(it.tanggal_berangkat || '').slice(0, 4) ===
+                        yearFilter
+                ) ||
+                (b.items.length === 0 &&
+                    String(b.dpa?.tahun_anggaran ?? '') === yearFilter);
+            if (!matchYear) return false;
             const matchMonth =
                 monthFilter === 'ALL' ||
                 b.items.some(
@@ -501,14 +553,14 @@ export default function SppdLuarKotaIndex({
                 )
             );
         });
-    }, [sppdBatches, searchQuery, subKegiatanFilter, monthFilter]);
+    }, [sppdBatches, searchQuery, subKegiatanFilter, yearFilter, monthFilter]);
 
     const [batchPage, setBatchPage] = useState(1);
     const [batchPerPage, setBatchPerPage] = useState(10);
 
     useEffect(() => {
         setBatchPage(1);
-    }, [searchQuery, subKegiatanFilter, monthFilter]);
+    }, [searchQuery, subKegiatanFilter, yearFilter, monthFilter]);
 
     const safeBatchPage = Math.min(
         batchPage,
@@ -641,7 +693,7 @@ export default function SppdLuarKotaIndex({
     const resetWizardForm = () => {
         setCurrentStep(1);
         setSelectedSubKegiatanId('');
-        setSelectedDpaId('');
+        setSelectedDpaId(defaultActiveDpaId);
         setTargetBatchSelection('NEW');
         setTanpaSurat(false);
         setPengirimSurat('');
@@ -1846,6 +1898,29 @@ export default function SppdLuarKotaIndex({
                                 </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
+                                <div className="w-full sm:w-36">
+                                    <Select
+                                        value={yearFilter}
+                                        onValueChange={setYearFilter}
+                                    >
+                                        <SelectTrigger className="h-9 w-full min-w-0 overflow-hidden bg-white text-xs [&>span]:truncate dark:bg-neutral-900">
+                                            <SelectValue placeholder="Filter Tahun" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">
+                                                Semua Tahun
+                                            </SelectItem>
+                                            {availableYears.map((yr) => (
+                                                <SelectItem
+                                                    key={yr}
+                                                    value={yr}
+                                                >
+                                                    Tahun {yr}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                                 <div className="w-full sm:w-40">
                                     <Select
                                         value={monthFilter}

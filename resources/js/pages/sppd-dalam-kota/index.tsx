@@ -500,7 +500,30 @@ export default function SppdDalamKotaIndex({
 
     const [selectedSubKegiatanId, setSelectedSubKegiatanId] =
         useState<string>('');
-    const [selectedDpaId, setSelectedDpaId] = useState<string>('');
+    const defaultActiveDpaId = useMemo(() => {
+        const active = dpas.find((d) => d.is_active);
+        return active ? String(active.id) : '';
+    }, [dpas]);
+
+    const [selectedDpaId, setSelectedDpaId] = useState<string>(
+        () => defaultActiveDpaId
+    );
+
+    useEffect(() => {
+        if (!selectedDpaId && defaultActiveDpaId) {
+            setSelectedDpaId(defaultActiveDpaId);
+            return;
+        }
+        if (
+            selectedDpaId &&
+            defaultActiveDpaId &&
+            !dpas.some(
+                (d) => String(d.id) === String(selectedDpaId) && d.is_active
+            )
+        ) {
+            setSelectedDpaId(defaultActiveDpaId);
+        }
+    }, [dpas, defaultActiveDpaId, selectedDpaId]);
     const [targetBatchSelection, setTargetBatchSelection] =
         useState<string>('NEW');
 
@@ -587,6 +610,9 @@ export default function SppdDalamKotaIndex({
     const [sppdSearch, setSppdSearch] = useState('');
     const [sppdSubKegiatanFilter, setSppdSubKegiatanFilter] =
         useState<string>('ALL');
+    const [sppdYearFilter, setSppdYearFilter] = useState<string>(() =>
+        String(new Date().getFullYear())
+    );
     const [sppdMonthFilter, setSppdMonthFilter] = useState<string>('ALL');
 
     const MONTH_FILTER_OPTIONS = [
@@ -626,6 +652,38 @@ export default function SppdDalamKotaIndex({
     // State Modal Isi LHPD per perjalanan
     const [lhpdModalOpen, setLhpdModalOpen] = useState(false);
     const [rkaImportModalOpen, setRkaImportModalOpen] = useState(false);
+    const [togglingDpaId, setTogglingDpaId] = useState<number | null>(null);
+
+    const handleToggleDpaStatus = (dpa: DpaItem) => {
+        if (togglingDpaId !== null) return;
+        const nextActive = !dpa.is_active;
+        setTogglingDpaId(dpa.id);
+        router.put(
+            `/sppd-dalam-kota/dpa/${dpa.id}`,
+            {
+                nomor_dpa: dpa.nomor_dpa,
+                tanggal_dpa: dpa.tanggal_dpa || null,
+                tahun_anggaran: dpa.tahun_anggaran,
+                keterangan: dpa.keterangan || null,
+                is_active: nextActive,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        `Nomor DPA "${dpa.nomor_dpa}" diubah menjadi ${nextActive ? 'Aktif' : 'Non-aktif'}.`
+                    );
+                },
+                onError: (errors) => {
+                    const first = Object.values(errors)[0];
+                    toast.error(
+                        first ? String(first) : 'Gagal mengubah status Nomor DPA.'
+                    );
+                },
+                onFinish: () => setTogglingDpaId(null),
+            }
+        );
+    };
     const [lhpdTargetItem, setLhpdTargetItem] = useState<LhpdTargetItem | null>(
         null
     );
@@ -1142,7 +1200,7 @@ export default function SppdDalamKotaIndex({
     const handleResetFreshFormAfterSave = () => {
         setBatches([createInitialBatch()]);
         setSelectedSubKegiatanId('');
-        setSelectedDpaId('');
+        setSelectedDpaId(defaultActiveDpaId);
         setTargetBatchSelection('NEW');
         setCurrentStep(1);
         setIsFormExpanded(false);
@@ -1905,6 +1963,22 @@ export default function SppdDalamKotaIndex({
         );
     }, [sortedPegawais, pegawaiSearch]);
 
+    const availableSppdYears = useMemo(() => {
+        const yearSet = new Set<string>([String(new Date().getFullYear())]);
+        sppdBatches.forEach((b) => {
+            b.items.forEach((it) => {
+                const yr = String(it.tanggal_berangkat || '').slice(0, 4);
+                if (/^\d{4}$/.test(yr)) {
+                    yearSet.add(yr);
+                }
+            });
+            if (b.dpa?.tahun_anggaran) {
+                yearSet.add(String(b.dpa.tahun_anggaran));
+            }
+        });
+        return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+    }, [sppdBatches]);
+
     const filteredSppdBatches = useMemo(() => {
         const q = sppdSearch.trim().toLowerCase();
         return sppdBatches.filter((b) => {
@@ -1913,6 +1987,16 @@ export default function SppdDalamKotaIndex({
                 String(b.sub_kegiatan_id ?? b.sub_kegiatan?.id ?? '') ===
                     sppdSubKegiatanFilter;
             if (!matchSub) return false;
+            const matchYear =
+                sppdYearFilter === 'ALL' ||
+                b.items.some(
+                    (it) =>
+                        String(it.tanggal_berangkat || '').slice(0, 4) ===
+                        sppdYearFilter
+                ) ||
+                (b.items.length === 0 &&
+                    String(b.dpa?.tahun_anggaran ?? '') === sppdYearFilter);
+            if (!matchYear) return false;
             const matchMonth =
                 sppdMonthFilter === 'ALL' ||
                 b.items.some(
@@ -1932,14 +2016,20 @@ export default function SppdDalamKotaIndex({
                 b.employees.some((emp) => emp.nama.toLowerCase().includes(q))
             );
         });
-    }, [sppdBatches, sppdSearch, sppdSubKegiatanFilter, sppdMonthFilter]);
+    }, [
+        sppdBatches,
+        sppdSearch,
+        sppdSubKegiatanFilter,
+        sppdYearFilter,
+        sppdMonthFilter,
+    ]);
 
     const [sppdBatchPage, setSppdBatchPage] = useState(1);
     const [sppdBatchPerPage, setSppdBatchPerPage] = useState(10);
 
     useEffect(() => {
         setSppdBatchPage(1);
-    }, [sppdSearch, sppdSubKegiatanFilter, sppdMonthFilter]);
+    }, [sppdSearch, sppdSubKegiatanFilter, sppdYearFilter, sppdMonthFilter]);
 
     const safeSppdBatchPage = Math.min(
         sppdBatchPage,
@@ -3340,6 +3430,33 @@ export default function SppdDalamKotaIndex({
                                                 Batch Menjadi 1 Batch
                                             </Button>
                                         )}
+                                        <div className="w-full sm:w-36">
+                                            <Select
+                                                value={sppdYearFilter}
+                                                onValueChange={
+                                                    setSppdYearFilter
+                                                }
+                                            >
+                                                <SelectTrigger className="h-9 w-full min-w-0 overflow-hidden bg-white text-xs [&>span]:truncate dark:bg-neutral-900">
+                                                    <SelectValue placeholder="Filter Tahun" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="ALL">
+                                                        Semua Tahun
+                                                    </SelectItem>
+                                                    {availableSppdYears.map(
+                                                        (yr) => (
+                                                            <SelectItem
+                                                                key={yr}
+                                                                value={yr}
+                                                            >
+                                                                Tahun {yr}
+                                                            </SelectItem>
+                                                        )
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
                                         <div className="w-full sm:w-40">
                                             <Select
                                                 value={sppdMonthFilter}
@@ -4604,15 +4721,48 @@ export default function SppdDalamKotaIndex({
                                                         {d.keterangan || '-'}
                                                     </td>
                                                     <td className="px-4 py-3 text-center">
-                                                        {d.is_active ? (
-                                                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
-                                                                Aktif
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge variant="outline">
-                                                                Non-aktif
-                                                            </Badge>
-                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            role="switch"
+                                                            aria-checked={d.is_active}
+                                                            disabled={togglingDpaId === d.id}
+                                                            onClick={() =>
+                                                                handleToggleDpaStatus(d)
+                                                            }
+                                                            title={
+                                                                d.is_active
+                                                                    ? 'Klik untuk menonaktifkan DPA'
+                                                                    : 'Klik untuk mengaktifkan DPA'
+                                                            }
+                                                            className="inline-flex cursor-pointer items-center gap-2 rounded-full px-1.5 py-0.5 transition-opacity disabled:cursor-wait disabled:opacity-60"
+                                                        >
+                                                            <span
+                                                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                                                                    d.is_active
+                                                                        ? 'bg-emerald-600'
+                                                                        : 'bg-neutral-300 dark:bg-neutral-700'
+                                                                }`}
+                                                            >
+                                                                <span
+                                                                    className={`inline-block size-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                                                                        d.is_active
+                                                                            ? 'translate-x-4.5'
+                                                                            : 'translate-x-1'
+                                                                    }`}
+                                                                />
+                                                            </span>
+                                                            <span
+                                                                className={`text-[11px] font-bold ${
+                                                                    d.is_active
+                                                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                                                        : 'text-neutral-500'
+                                                                }`}
+                                                            >
+                                                                {d.is_active
+                                                                    ? 'Aktif'
+                                                                    : 'Non-aktif'}
+                                                            </span>
+                                                        </button>
                                                     </td>
                                                     <td className="px-4 py-3 text-right">
                                                         <div className="inline-flex items-center gap-1">

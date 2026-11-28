@@ -127,6 +127,11 @@ interface PageProps {
         locked_at: string | null;
         locked_by: string | null;
     } | null;
+    isPerubahanLocked: boolean;
+    perubahanLockedInfo: {
+        locked_at: string | null;
+        locked_by: string | null;
+    } | null;
     murniCount: number;
     perubahanCount: number;
 }
@@ -189,6 +194,8 @@ export default function RealisasiAnggaranIndex({
     pergeserans,
     isMurniLocked = false,
     murniLockedInfo = null,
+    isPerubahanLocked = false,
+    perubahanLockedInfo = null,
     murniCount = 0,
     perubahanCount = 0,
 }: PageProps) {
@@ -197,10 +204,27 @@ export default function RealisasiAnggaranIndex({
     const basePath = isPerubahan
         ? '/realisasi-anggaran/perubahan'
         : '/realisasi-anggaran/murni';
-    const isReadOnlyLocked = !isPerubahan && isMurniLocked;
+    const isCurrentLocked = isPerubahan ? isPerubahanLocked : isMurniLocked;
+    const currentLockedInfo = isPerubahan
+        ? perubahanLockedInfo
+        : murniLockedInfo;
+    const isReadOnlyLocked = isCurrentLocked;
     const [isTogglingLock, setIsTogglingLock] = useState(false);
+    const [lockModalTarget, setLockModalTarget] = useState<{
+        jenis: 'murni' | 'perubahan';
+        nextLocked: boolean;
+    } | null>(null);
+    const [lockConfirmAck, setLockConfirmAck] = useState(false);
+    const [lockConfirmInput, setLockConfirmInput] = useState('');
     const [isCopyingMurni, setIsCopyingMurni] = useState(false);
     const [lockMurniOnCopy, setLockMurniOnCopy] = useState(true);
+
+    // State Modal Validasi Hapus Permanen Sub Kegiatan (Anti Salah Klik)
+    const [deleteTargetSk, setDeleteTargetSk] =
+        useState<SubKegiatanItem | null>(null);
+    const [deleteConfirmAck, setDeleteConfirmAck] = useState(false);
+    const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+    const [isDeletingSk, setIsDeletingSk] = useState(false);
 
     const [activeTab, setActiveTab] = useState<
         'dashboard' | 'akb' | 'matrix' | 'pergeseran' | 'upload'
@@ -873,24 +897,55 @@ export default function RealisasiAnggaranIndex({
         );
     };
 
-    const handleToggleMurniLock = (nextLocked: boolean) => {
-        const msg = nextLocked
-            ? `Kunci Anggaran Murni TA ${selectedYear}? Data Murni akan menjadi read-only agar tidak tidak sengaja diubah saat Anggaran Perubahan aktif.`
-            : `Buka kunci Anggaran Murni TA ${selectedYear}? Data Murni akan dapat diedit kembali.`;
-        if (!window.confirm(msg)) return;
+    const handleOpenLockModal = (
+        jenis: 'murni' | 'perubahan',
+        nextLocked: boolean
+    ) => {
+        setLockModalTarget({ jenis, nextLocked });
+        setLockConfirmAck(false);
+        setLockConfirmInput('');
+    };
+
+    const handleConfirmToggleLock = () => {
+        if (!lockModalTarget) return;
+        const { jenis, nextLocked } = lockModalTarget;
+        const jenisUpper = jenis === 'perubahan' ? 'PERUBAHAN' : 'MURNI';
+        const jenisTitle =
+            jenis === 'perubahan' ? 'Anggaran Perubahan' : 'Anggaran Murni';
+        const requiredPhrase = `${nextLocked ? 'KUNCI' : 'BUKA'} ${jenisUpper}`;
+
+        if (!lockConfirmAck) {
+            toast.error('Centang pernyataan persetujuan terlebih dahulu.');
+            return;
+        }
+        if (lockConfirmInput.trim().toUpperCase() !== requiredPhrase) {
+            toast.error(`Ketik "${requiredPhrase}" dengan persis untuk melanjutkan.`);
+            return;
+        }
 
         setIsTogglingLock(true);
         router.post(
             '/realisasi-anggaran/toggle-lock',
-            { tahun_anggaran: selectedYear, locked: nextLocked },
+            {
+                tahun_anggaran: selectedYear,
+                jenis_anggaran: jenis,
+                locked: nextLocked,
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
+                    const otherTitle =
+                        jenis === 'perubahan'
+                            ? 'Anggaran Murni'
+                            : 'Anggaran Perubahan';
                     toast.success(
                         nextLocked
-                            ? `Anggaran Murni TA ${selectedYear} berhasil dikunci.`
-                            : `Kunci Anggaran Murni TA ${selectedYear} dibuka.`
+                            ? `${jenisTitle} TA ${selectedYear} dikunci dan ${otherTitle} otomatis dibuka.`
+                            : `${jenisTitle} TA ${selectedYear} dibuka dan ${otherTitle} otomatis dikunci.`
                     );
+                    setLockModalTarget(null);
+                    setLockConfirmAck(false);
+                    setLockConfirmInput('');
                 },
                 onError: (errors) => {
                     const first = Object.values(errors)[0];
@@ -1165,21 +1220,47 @@ export default function RealisasiAnggaranIndex({
     };
 
     const handleDeleteSubKegiatan = (sk: SubKegiatanItem) => {
-        if (
-            !window.confirm(
-                `Hapus Sub Kegiatan "${sk.kode_sub_kegiatan} - ${sk.nama_sub_kegiatan}" beserta seluruh data realisasinya?`
-            )
-        ) {
+        if (isReadOnlyLocked) {
+            toast.error(
+                `Anggaran Murni TA ${selectedYear} sedang dikunci (read-only). Buka kunci terlebih dahulu jika ingin menghapus data.`
+            );
             return;
         }
-        router.delete(`/realisasi-anggaran/sub-kegiatan/${sk.id}`, {
+        setDeleteTargetSk(sk);
+        setDeleteConfirmAck(false);
+        setDeleteConfirmInput('');
+    };
+
+    const handleConfirmDeleteSubKegiatan = () => {
+        if (!deleteTargetSk) return;
+        const requiredCode = deleteTargetSk.kode_sub_kegiatan.trim() || 'HAPUS';
+        if (!deleteConfirmAck) {
+            toast.error('Centang pernyataan persetujuan hapus permanen terlebih dahulu.');
+            return;
+        }
+        if (deleteConfirmInput.trim() !== requiredCode) {
+            toast.error(`Ketik kode "${requiredCode}" dengan persis untuk mengonfirmasi penghapusan.`);
+            return;
+        }
+
+        const targetId = deleteTargetSk.id;
+        setIsDeletingSk(true);
+        router.delete(`/realisasi-anggaran/sub-kegiatan/${targetId}`, {
             preserveScroll: true,
             onSuccess: () => {
-                if (editingSubKegiatanId === sk.id) {
+                if (editingSubKegiatanId === targetId) {
                     resetDraftForm();
                 }
+                setDeleteTargetSk(null);
+                setDeleteConfirmAck(false);
+                setDeleteConfirmInput('');
                 toast.success('Sub Kegiatan berhasil dihapus.');
             },
+            onError: (errors) => {
+                const first = Object.values(errors)[0];
+                toast.error(first ? String(first) : 'Gagal menghapus Sub Kegiatan.');
+            },
+            onFinish: () => setIsDeletingSk(false),
         });
     };
 
@@ -1275,32 +1356,39 @@ export default function RealisasiAnggaranIndex({
                                 </Select>
                             </div>
 
-                            {!isPerubahan && (
-                                <Button
-                                    type="button"
-                                    disabled={isTogglingLock}
-                                    onClick={() => handleToggleMurniLock(!isMurniLocked)}
-                                    className={`gap-1.5 font-bold shadow-xs ${
-                                        isMurniLocked
-                                            ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
-                                            : 'bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25'
-                                    }`}
-                                >
-                                    {isMurniLocked ? (
-                                        <>
-                                            <Unlock className="size-4" />
-                                            Buka Kunci Murni
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Lock className="size-4" />
-                                            Kunci Murni
-                                        </>
-                                    )}
-                                </Button>
-                            )}
+                            <Button
+                                type="button"
+                                disabled={isTogglingLock}
+                                onClick={() =>
+                                    handleOpenLockModal(
+                                        jenisAnggaran,
+                                        !isCurrentLocked
+                                    )
+                                }
+                                className={`gap-1.5 font-bold shadow-xs ${
+                                    isCurrentLocked
+                                        ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
+                                        : 'bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25'
+                                }`}
+                            >
+                                {isCurrentLocked ? (
+                                    <>
+                                        <Unlock className="size-4" />
+                                        {isPerubahan
+                                            ? 'Buka Kunci Perubahan'
+                                            : 'Buka Kunci Murni'}
+                                    </>
+                                ) : (
+                                    <>
+                                        <Lock className="size-4" />
+                                        {isPerubahan
+                                            ? 'Kunci Perubahan'
+                                            : 'Kunci Murni'}
+                                    </>
+                                )}
+                            </Button>
 
-                            {isPerubahan && murniCount > 0 && (
+                            {isPerubahan && murniCount > 0 && !isReadOnlyLocked && (
                                 <Button
                                     type="button"
                                     disabled={isCopyingMurni}
@@ -1337,26 +1425,27 @@ export default function RealisasiAnggaranIndex({
                     </div>
                 </div>
 
-                {/* BANNER LOCK ANGGARAN MURNI */}
+                {/* BANNER LOCK ANGGARAN MURNI / PERUBAHAN */}
                 {isReadOnlyLocked && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-2xs">
                         <div className="flex items-start gap-2.5">
                             <Lock className="mt-0.5 size-4 shrink-0 text-amber-600" />
                             <div>
                                 <div className="font-extrabold">
-                                    Anggaran Murni TA {selectedYear} sedang dikunci (Mode Arsip / Read-Only)
+                                    {isPerubahan ? 'Anggaran Perubahan' : 'Anggaran Murni'} TA {selectedYear} sedang dikunci (Mode Arsip / Read-Only)
                                 </div>
                                 <div className="mt-0.5 text-[11px] text-amber-800">
-                                    {perubahanCount > 0
+                                    {!isPerubahan && perubahanCount > 0
                                         ? `Anggaran Perubahan TA ${selectedYear} sudah aktif (${perubahanCount} Sub Kegiatan). `
                                         : ''}
-                                    Perubahan data RKA, AKB, dan Realisasi di menu Murni dinonaktifkan agar arsip tetap utuh.
-                                    {murniLockedInfo?.locked_at && (
+                                    Perubahan data RKA, AKB, dan Realisasi di menu{' '}
+                                    {isPerubahan ? 'Perubahan' : 'Murni'} dinonaktifkan agar arsip tetap utuh.
+                                    {currentLockedInfo?.locked_at && (
                                         <span>
                                             {' '}
-                                            Dikunci pada {murniLockedInfo.locked_at}
-                                            {murniLockedInfo.locked_by
-                                                ? ` oleh ${murniLockedInfo.locked_by}`
+                                            Dikunci pada {currentLockedInfo.locked_at}
+                                            {currentLockedInfo.locked_by
+                                                ? ` oleh ${currentLockedInfo.locked_by}`
                                                 : ''}
                                             .
                                         </span>
@@ -1370,23 +1459,36 @@ export default function RealisasiAnggaranIndex({
                                 size="sm"
                                 variant="outline"
                                 onClick={() =>
-                                    router.get('/realisasi-anggaran/perubahan', {
-                                        tahun: selectedYear,
-                                    })
+                                    router.get(
+                                        isPerubahan
+                                            ? '/realisasi-anggaran/murni'
+                                            : '/realisasi-anggaran/perubahan',
+                                        { tahun: selectedYear }
+                                    )
                                 }
-                                className="h-8 border-indigo-300 bg-white text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                                className={`h-8 bg-white text-xs font-bold ${
+                                    isPerubahan
+                                        ? 'border-teal-300 text-[#006565] hover:bg-teal-50'
+                                        : 'border-indigo-300 text-indigo-700 hover:bg-indigo-50'
+                                }`}
                             >
-                                Buka Anggaran Perubahan
+                                {isPerubahan
+                                    ? 'Buka Anggaran Murni'
+                                    : 'Buka Anggaran Perubahan'}
                             </Button>
                             <Button
                                 type="button"
                                 size="sm"
                                 disabled={isTogglingLock}
-                                onClick={() => handleToggleMurniLock(false)}
+                                onClick={() =>
+                                    handleOpenLockModal(jenisAnggaran, false)
+                                }
                                 className="h-8 gap-1 bg-amber-600 text-xs font-bold text-white hover:bg-amber-700"
                             >
                                 <Unlock className="size-3.5" />
-                                Buka Kunci
+                                {isPerubahan
+                                    ? 'Buka Kunci Perubahan'
+                                    : 'Buka Kunci Murni'}
                             </Button>
                         </div>
                     </div>
@@ -2761,7 +2863,7 @@ export default function RealisasiAnggaranIndex({
                                             </a>
                                             <Button
                                                 type="button"
-                                                disabled={isSavingMatrix}
+                                                disabled={isSavingMatrix || isReadOnlyLocked}
                                                 onClick={handleSaveMatrix}
                                                 className="h-9 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
                                             >
@@ -2773,11 +2875,12 @@ export default function RealisasiAnggaranIndex({
                                             <Button
                                                 type="button"
                                                 variant="outline"
+                                                disabled={isReadOnlyLocked}
                                                 onClick={() =>
                                                     handleDeleteSubKegiatan(activeSubKegiatan)
                                                 }
-                                                className="h-9 px-2.5 text-rose-600 hover:bg-rose-50"
-                                                title="Hapus Sub Kegiatan"
+                                                className="h-9 px-2.5 text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                                                title="Hapus Sub Kegiatan (Memerlukan Verifikasi Ganda)"
                                             >
                                                 <Trash2 className="size-4" />
                                             </Button>
@@ -3821,6 +3924,346 @@ export default function RealisasiAnggaranIndex({
                         </div>
                     </div>
                 )}
+
+                {/* MODAL KONFIRMASI HAPUS PERMANEN SUB KEGIATAN (VALIDASI GANDA ANTI SALAH KLIK) */}
+                {deleteTargetSk && (() => {
+                    const requiredCode =
+                        deleteTargetSk.kode_sub_kegiatan.trim() || 'HAPUS';
+                    const isCodeMatched =
+                        deleteConfirmInput.trim() === requiredCode;
+                    const canDelete =
+                        deleteConfirmAck && isCodeMatched && !isDeletingSk;
+
+                    return (
+                        <div
+                            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+                            onClick={() => {
+                                if (!isDeletingSk) setDeleteTargetSk(null);
+                            }}
+                        >
+                            <div
+                                className="w-full max-w-lg overflow-hidden rounded-2xl border border-rose-300 bg-white shadow-2xl dark:border-rose-900 dark:bg-neutral-950"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <div className="flex items-start justify-between gap-3 border-b border-rose-200 bg-rose-50 px-5 py-4 dark:border-rose-900 dark:bg-rose-950/40">
+                                    <div className="flex items-start gap-3">
+                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
+                                            <AlertCircle className="size-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-sm font-extrabold text-rose-900 dark:text-rose-200">
+                                                Konfirmasi Hapus Permanen Sub Kegiatan
+                                            </h3>
+                                            <p className="mt-0.5 text-[11px] text-rose-700 dark:text-rose-300">
+                                                Tindakan ini tidak dapat dibatalkan. Verifikasi ganda diperlukan untuk mencegah penghapusan tidak sengaja.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={isDeletingSk}
+                                        onClick={() => setDeleteTargetSk(null)}
+                                        className="rounded-lg p-1 text-rose-600 hover:bg-rose-100"
+                                    >
+                                        <X className="size-4" />
+                                    </button>
+                                </div>
+
+                                <div className="space-y-4 p-5 text-xs">
+                                    <div className="space-y-1.5 rounded-xl border border-rose-200/80 bg-rose-50/40 p-3.5 dark:border-rose-900/60 dark:bg-rose-950/20">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-mono text-xs font-extrabold text-rose-800 dark:text-rose-300">
+                                                {deleteTargetSk.kode_sub_kegiatan}
+                                            </span>
+                                            <Badge className="bg-rose-600 text-[10px] font-bold text-white hover:bg-rose-600">
+                                                {isPerubahan
+                                                    ? 'ANGGARAN PERUBAHAN'
+                                                    : 'ANGGARAN MURNI'}{' '}
+                                                TA {deleteTargetSk.tahun_anggaran}
+                                            </Badge>
+                                        </div>
+                                        <div className="font-bold text-neutral-900 dark:text-neutral-100">
+                                            {deleteTargetSk.nama_sub_kegiatan}
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2 pt-2 text-[11px]">
+                                            <div className="rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-rose-200/70 dark:bg-neutral-900">
+                                                <div className="text-[10px] text-neutral-500">
+                                                    Rekening
+                                                </div>
+                                                <div className="font-mono font-extrabold">
+                                                    {deleteTargetSk.rekenings.length} kode
+                                                </div>
+                                            </div>
+                                            <div className="rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-rose-200/70 dark:bg-neutral-900">
+                                                <div className="text-[10px] text-neutral-500">
+                                                    Total Pagu
+                                                </div>
+                                                <div className="font-mono font-extrabold">
+                                                    {formatRupiah(
+                                                        deleteTargetSk.total_anggaran
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-rose-200/70 dark:bg-neutral-900">
+                                                <div className="text-[10px] text-neutral-500">
+                                                    Sudah Cair
+                                                </div>
+                                                <div
+                                                    className={`font-mono font-extrabold ${
+                                                        deleteTargetSk.total_realisasi > 0
+                                                            ? 'text-rose-600'
+                                                            : 'text-neutral-700'
+                                                    }`}
+                                                >
+                                                    {formatRupiah(
+                                                        deleteTargetSk.total_realisasi
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* VALIDASI 1: CHECKBOX PERNYATAAN */}
+                                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900">
+                                        <input
+                                            type="checkbox"
+                                            checked={deleteConfirmAck}
+                                            onChange={(e) =>
+                                                setDeleteConfirmAck(e.target.checked)
+                                            }
+                                            className="mt-0.5 size-4 accent-rose-600"
+                                        />
+                                        <span className="leading-snug font-semibold text-neutral-700 dark:text-neutral-300">
+                                            Saya sadar dan yakin ingin menghapus permanen Sub Kegiatan ini beserta seluruh data{' '}
+                                            <strong className="text-rose-700">
+                                                RKA, AKB, dan Realisasi Bulanan (Jan–Des)
+                                            </strong>{' '}
+                                            di dalamnya.
+                                        </span>
+                                    </label>
+
+                                    {/* VALIDASI 2: KETIK KODE SUB KEGIATAN PERSIS */}
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-200">
+                                            Ketik ulang kode{' '}
+                                            <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono font-extrabold text-rose-800 select-all">
+                                                {requiredCode}
+                                            </span>{' '}
+                                            untuk mengaktifkan tombol hapus:
+                                        </Label>
+                                        <Input
+                                            value={deleteConfirmInput}
+                                            onChange={(e) =>
+                                                setDeleteConfirmInput(e.target.value)
+                                            }
+                                            placeholder={`Ketik: ${requiredCode}`}
+                                            autoComplete="off"
+                                            className={`h-9 font-mono text-xs ${
+                                                deleteConfirmInput.length > 0
+                                                    ? isCodeMatched
+                                                        ? 'border-emerald-500 ring-1 ring-emerald-500'
+                                                        : 'border-rose-400 ring-1 ring-rose-400'
+                                                    : ''
+                                            }`}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-2 border-t bg-neutral-50/70 px-5 py-3 dark:bg-neutral-900/50">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={isDeletingSk}
+                                        onClick={() => setDeleteTargetSk(null)}
+                                        className="h-8 text-xs font-bold"
+                                    >
+                                        Batal
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={!canDelete}
+                                        onClick={handleConfirmDeleteSubKegiatan}
+                                        className="h-8 gap-1.5 bg-rose-600 text-xs font-extrabold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45"
+                                    >
+                                        <Trash2 className="size-3.5" />
+                                        {isDeletingSk
+                                            ? 'Menghapus...'
+                                            : 'Hapus Permanen Sub Kegiatan'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
+
+                {/* MODAL VALIDASI GANDA KUNCI / BUKA KUNCI ANGGARAN MURNI & PERUBAHAN */}
+                {lockModalTarget && (() => {
+                    const isLocking = lockModalTarget.nextLocked;
+                    const isTargetPerubahan =
+                        lockModalTarget.jenis === 'perubahan';
+                    const jenisUpper = isTargetPerubahan
+                        ? 'PERUBAHAN'
+                        : 'MURNI';
+                    const jenisTitle = isTargetPerubahan
+                        ? 'Anggaran Perubahan'
+                        : 'Anggaran Murni';
+                    const requiredPhrase = `${isLocking ? 'KUNCI' : 'BUKA'} ${jenisUpper}`;
+                    const isPhraseMatched =
+                        lockConfirmInput.trim().toUpperCase() ===
+                        requiredPhrase;
+                    const canSubmitLock =
+                        lockConfirmAck && isPhraseMatched && !isTogglingLock;
+
+                    return (
+                        <div
+                            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+                            onClick={() => {
+                                if (!isTogglingLock) setLockModalTarget(null);
+                            }}
+                        >
+                            <div
+                                className="w-full max-w-md overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl dark:border-amber-900 dark:bg-neutral-950"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <div className="flex items-start justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-4 dark:border-amber-900 dark:bg-amber-950/40">
+                                    <div className="flex items-start gap-3">
+                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-xs">
+                                            {isLocking ? (
+                                                <Lock className="size-5" />
+                                            ) : (
+                                                <Unlock className="size-5" />
+                                            )}
+                                        </div>
+                                        <div>
+                                            <h3 className="text-sm font-extrabold text-amber-950 dark:text-amber-200">
+                                                {isLocking
+                                                    ? `Konfirmasi Kunci ${jenisTitle}`
+                                                    : `Konfirmasi Buka Kunci ${jenisTitle}`}
+                                            </h3>
+                                            <p className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300">
+                                                Verifikasi ganda untuk mencegah perubahan status kunci secara tidak sengaja.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={isTogglingLock}
+                                        onClick={() => setLockModalTarget(null)}
+                                        className="rounded-lg p-1 text-amber-700 hover:bg-amber-100"
+                                    >
+                                        <X className="size-4" />
+                                    </button>
+                                </div>
+
+                                <div className="space-y-4 p-5 text-xs">
+                                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-extrabold text-neutral-900 dark:text-neutral-100">
+                                                {jenisTitle} — TA {selectedYear}
+                                            </span>
+                                            <Badge
+                                                className={`text-[10px] font-bold text-white ${
+                                                    isLocking
+                                                        ? 'bg-amber-600 hover:bg-amber-600'
+                                                        : 'bg-emerald-600 hover:bg-emerald-600'
+                                                }`}
+                                            >
+                                                {isLocking
+                                                    ? 'AKAN DIKUNCI'
+                                                    : 'AKAN DIBUKA'}
+                                            </Badge>
+                                        </div>
+                                        <p className="mt-1.5 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+                                            {isLocking
+                                                ? `Seluruh aksi edit RKA, simpan AKB, simpan Realisasi Bulanan, pergeseran, dan hapus data pada ${jenisTitle} TA ${selectedYear} akan dinonaktifkan (read-only), dan ${isTargetPerubahan ? 'Anggaran Murni' : 'Anggaran Perubahan'} otomatis DIBUKA.`
+                                                : `Data pada ${jenisTitle} TA ${selectedYear} akan dapat diedit kembali oleh operator, dan ${isTargetPerubahan ? 'Anggaran Murni' : 'Anggaran Perubahan'} otomatis DIKUNCI (read-only) agar tidak salah input.`}
+                                        </p>
+                                    </div>
+
+                                    {/* VALIDASI 1: CHECKBOX PERNYATAAN */}
+                                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900">
+                                        <input
+                                            type="checkbox"
+                                            checked={lockConfirmAck}
+                                            onChange={(e) =>
+                                                setLockConfirmAck(e.target.checked)
+                                            }
+                                            className="mt-0.5 size-4 accent-amber-600"
+                                        />
+                                        <span className="leading-snug font-semibold text-neutral-700 dark:text-neutral-300">
+                                            Saya yakin ingin{' '}
+                                            <strong className="text-amber-800 dark:text-amber-300">
+                                                {isLocking
+                                                    ? `mengunci ${jenisTitle}`
+                                                    : `membuka kunci ${jenisTitle}`}
+                                            </strong>{' '}
+                                            Tahun Anggaran {selectedYear}.
+                                        </span>
+                                    </label>
+
+                                    {/* VALIDASI 2: KETIK FRASA KONFIRMASI */}
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-200">
+                                            Ketik{' '}
+                                            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono font-extrabold text-amber-900 select-all">
+                                                {requiredPhrase}
+                                            </span>{' '}
+                                            untuk mengaktifkan tombol konfirmasi:
+                                        </Label>
+                                        <Input
+                                            value={lockConfirmInput}
+                                            onChange={(e) =>
+                                                setLockConfirmInput(e.target.value)
+                                            }
+                                            placeholder={`Ketik: ${requiredPhrase}`}
+                                            autoComplete="off"
+                                            className={`h-9 font-mono text-xs uppercase ${
+                                                lockConfirmInput.length > 0
+                                                    ? isPhraseMatched
+                                                        ? 'border-emerald-500 ring-1 ring-emerald-500'
+                                                        : 'border-amber-400 ring-1 ring-amber-400'
+                                                    : ''
+                                            }`}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-2 border-t bg-neutral-50/70 px-5 py-3 dark:bg-neutral-900/50">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={isTogglingLock}
+                                        onClick={() => setLockModalTarget(null)}
+                                        className="h-8 text-xs font-bold"
+                                    >
+                                        Batal
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={!canSubmitLock}
+                                        onClick={handleConfirmToggleLock}
+                                        className="h-8 gap-1.5 bg-amber-600 text-xs font-extrabold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-45"
+                                    >
+                                        {isLocking ? (
+                                            <Lock className="size-3.5" />
+                                        ) : (
+                                            <Unlock className="size-3.5" />
+                                        )}
+                                        {isTogglingLock
+                                            ? 'Memproses...'
+                                            : isLocking
+                                              ? `Kunci ${jenisTitle}`
+                                              : `Buka Kunci ${jenisTitle}`}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
             </div>
         </>
     );
