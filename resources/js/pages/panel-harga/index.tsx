@@ -60,6 +60,13 @@ interface SettingInfo {
     token_expires_at: string | null;
     token_is_expired: boolean;
     token_subject: string | null;
+    auto_send_enabled: boolean;
+    auto_send_start_time: string;
+    auto_send_end_time: string;
+    auto_copy_if_empty: boolean;
+    next_auto_send_at: string | null;
+    last_auto_send_at: string | null;
+    last_auto_send_summary: string | null;
     updated_by_name: string | null;
     updated_at: string | null;
 }
@@ -145,6 +152,24 @@ export default function PanelHargaIndex({
     const [isSavingToken, setIsSavingToken] = useState(false);
 
     // =========================================================================
+    // AUTO-SEND SCHEDULER STATE
+    // =========================================================================
+    const [autoSendEnabled, setAutoSendEnabled] = useState(
+        setting.auto_send_enabled
+    );
+    const [autoStartTime, setAutoStartTime] = useState(
+        setting.auto_send_start_time || '06:00'
+    );
+    const [autoEndTime, setAutoEndTime] = useState(
+        setting.auto_send_end_time || '07:00'
+    );
+    const [autoCopyIfEmpty, setAutoCopyIfEmpty] = useState(
+        setting.auto_copy_if_empty
+    );
+    const [isSavingAutoSend, setIsSavingAutoSend] = useState(false);
+    const [isRerollingSchedule, setIsRerollingSchedule] = useState(false);
+
+    // =========================================================================
     // UPLOAD & PREVIEW STATE
     // =========================================================================
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -192,7 +217,11 @@ export default function PanelHargaIndex({
 
     useEffect(() => {
         setApiUrlInput(setting.api_url);
-    }, [setting.api_url]);
+        setAutoSendEnabled(setting.auto_send_enabled);
+        setAutoStartTime(setting.auto_send_start_time || '06:00');
+        setAutoEndTime(setting.auto_send_end_time || '07:00');
+        setAutoCopyIfEmpty(setting.auto_copy_if_empty);
+    }, [setting]);
 
     useEffect(() => {
         setLogPage(1);
@@ -285,6 +314,60 @@ export default function PanelHargaIndex({
                 setTokenModalOpen(false);
             },
         });
+    };
+
+    const handleSaveAutoSend = (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsSavingAutoSend(true);
+        router.post(
+            '/panel-harga/auto-send',
+            {
+                auto_send_enabled: autoSendEnabled,
+                auto_send_start_time: autoStartTime,
+                auto_send_end_time: autoEndTime,
+                auto_copy_if_empty: autoCopyIfEmpty,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        autoSendEnabled
+                            ? 'Pengaturan kirim otomatis harian berhasil disimpan.'
+                            : 'Kirim otomatis harian dinonaktifkan.'
+                    );
+                },
+                onError: (errors) => {
+                    const first = Object.values(errors)[0];
+                    toast.error(
+                        first
+                            ? String(first)
+                            : 'Gagal menyimpan pengaturan kirim otomatis.'
+                    );
+                },
+                onFinish: () => setIsSavingAutoSend(false),
+            }
+        );
+    };
+
+    const handleRerollAutoSend = () => {
+        setIsRerollingSchedule(true);
+        router.post(
+            '/panel-harga/auto-send/reroll',
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success('Menit jadwal kirim otomatis berhasil diacak ulang.');
+                },
+                onError: (errors) => {
+                    const first = Object.values(errors)[0];
+                    toast.error(
+                        first ? String(first) : 'Gagal mengacak ulang jadwal.'
+                    );
+                },
+                onFinish: () => setIsRerollingSchedule(false),
+            }
+        );
     };
 
     // =========================================================================
@@ -712,6 +795,166 @@ export default function PanelHargaIndex({
                         </Button>
                     </div>
                 )}
+
+                {/* CARD 0: KIRIM OTOMATIS HARIAN (RANDOM 06:00-07:00 WIB) */}
+                <Card className="border-teal-200/80 bg-gradient-to-br from-white via-teal-50/20 to-sky-50/20 shadow-xs dark:border-teal-900/60 dark:from-neutral-900">
+                    <CardHeader className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <div className="flex size-8 items-center justify-center rounded-lg bg-[#006565] text-white">
+                                    <Clock className="size-4" />
+                                </div>
+                                <div>
+                                    <CardTitle className="text-sm font-extrabold text-[#006565] dark:text-teal-300">
+                                        Kirim Otomatis Harian (Menit Acak WIB)
+                                    </CardTitle>
+                                    <p className="text-[11px] text-neutral-500">
+                                        Otomatis mengirim data dari tabel <strong>Harga Pangan</strong> ke API Bapanas tiap hari pada menit acak (dengan jeda acak 1,5–4 detik/pedagang).
+                                    </p>
+                                </div>
+                            </div>
+                            <Badge
+                                className={
+                                    setting.auto_send_enabled
+                                        ? 'bg-emerald-100 text-xs font-bold text-emerald-800'
+                                        : 'bg-neutral-100 text-xs font-bold text-neutral-600'
+                                }
+                            >
+                                {setting.auto_send_enabled
+                                    ? 'Aktif'
+                                    : 'Nonaktif'}
+                            </Badge>
+                        </div>
+                    </CardHeader>
+
+                    <CardContent className="p-4">
+                        <form
+                            onSubmit={handleSaveAutoSend}
+                            className="flex flex-col gap-4"
+                        >
+                            <div className="grid gap-3 md:grid-cols-12 md:items-end">
+                                <div className="md:col-span-3">
+                                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-white px-3 py-2 text-xs font-bold dark:bg-neutral-900">
+                                        <Checkbox
+                                            checked={autoSendEnabled}
+                                            onCheckedChange={(c) =>
+                                                setAutoSendEnabled(Boolean(c))
+                                            }
+                                        />
+                                        <span>Aktifkan Kirim Otomatis</span>
+                                    </label>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 md:col-span-4">
+                                    <div className="space-y-1">
+                                        <Label className="text-[11px] font-bold">
+                                            Jam Mulai (WIB)
+                                        </Label>
+                                        <Input
+                                            type="time"
+                                            value={autoStartTime}
+                                            onChange={(e) =>
+                                                setAutoStartTime(e.target.value)
+                                            }
+                                            className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[11px] font-bold">
+                                            Jam Selesai (WIB)
+                                        </Label>
+                                        <Input
+                                            type="time"
+                                            value={autoEndTime}
+                                            onChange={(e) =>
+                                                setAutoEndTime(e.target.value)
+                                            }
+                                            className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="md:col-span-3">
+                                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 py-2 text-[11px] font-medium dark:bg-neutral-900">
+                                        <Checkbox
+                                            checked={autoCopyIfEmpty}
+                                            onCheckedChange={(c) =>
+                                                setAutoCopyIfEmpty(Boolean(c))
+                                            }
+                                        />
+                                        <span>
+                                            Auto-salin hari sebelumnya jika kosong
+                                        </span>
+                                    </label>
+                                </div>
+
+                                <div className="md:col-span-2">
+                                    <Button
+                                        type="submit"
+                                        disabled={isSavingAutoSend}
+                                        className="h-9 w-full bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
+                                    >
+                                        {isSavingAutoSend && (
+                                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                        )}
+                                        Simpan Jadwal
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/70 bg-white/80 px-3.5 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900/70">
+                                <div className="space-y-0.5">
+                                    <div>
+                                        <span className="text-neutral-500">
+                                            Jadwal acak berikutnya:
+                                        </span>{' '}
+                                        <strong className="font-mono text-[#006565] dark:text-teal-300">
+                                            {setting.auto_send_enabled &&
+                                            setting.next_auto_send_at
+                                                ? setting.next_auto_send_at
+                                                : 'Tidak terjadwal (nonaktif)'}
+                                        </strong>
+                                    </div>
+                                    {setting.last_auto_send_summary && (
+                                        <div className="text-[11px] text-neutral-500">
+                                            Eksekusi terakhir (
+                                            {setting.last_auto_send_at}):{' '}
+                                            <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                                                {setting.last_auto_send_summary}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {setting.auto_send_enabled && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={isRerollingSchedule}
+                                        onClick={handleRerollAutoSend}
+                                        className="h-8 gap-1.5 border-teal-300 text-xs font-bold text-[#006565] hover:bg-teal-50"
+                                    >
+                                        {isRerollingSchedule ? (
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                        ) : (
+                                            <RefreshCw className="size-3.5" />
+                                        )}
+                                        Acak Ulang Menit
+                                    </Button>
+                                )}
+                            </div>
+
+                            <div className="text-[11px] text-neutral-500">
+                                Pastikan cron server aktif menjalankan{' '}
+                                <code className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10.5px] text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200">
+                                    * * * * * php artisan schedule:run
+                                </code>{' '}
+                                setiap menit agar jadwal otomatis dieksekusi tepat waktu.
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
 
                 {/* CARD 1: UPLOAD EXCEL & PREVIEW */}
                 <Card className="border-2 border-[#006565]/40 shadow-xs">

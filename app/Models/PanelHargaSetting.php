@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 
 #[Fillable([
@@ -13,6 +14,14 @@ use Illuminate\Support\Facades\Crypt;
     'token_masked',
     'token_expires_at',
     'token_subject',
+    'auto_send_enabled',
+    'auto_send_start_time',
+    'auto_send_end_time',
+    'auto_copy_if_empty',
+    'next_auto_send_at',
+    'last_auto_send_date',
+    'last_auto_send_at',
+    'last_auto_send_summary',
     'updated_by',
 ])]
 class PanelHargaSetting extends Model
@@ -23,6 +32,11 @@ class PanelHargaSetting extends Model
     {
         return [
             'token_expires_at' => 'datetime',
+            'auto_send_enabled' => 'boolean',
+            'auto_copy_if_empty' => 'boolean',
+            'next_auto_send_at' => 'datetime',
+            'last_auto_send_date' => 'date:Y-m-d',
+            'last_auto_send_at' => 'datetime',
         ];
     }
 
@@ -42,6 +56,50 @@ class PanelHargaSetting extends Model
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Generate a random scheduled time between start_time and end_time in WIB (Asia/Jakarta).
+     */
+    public function generateNextRandomSchedule(?Carbon $referenceWib = null, bool $forceTomorrow = false): Carbon
+    {
+        $nowWib = ($referenceWib ?? now('Asia/Jakarta'))->copy()->timezone('Asia/Jakarta');
+        $startStr = $this->auto_send_start_time ?: '06:00';
+        $endStr = $this->auto_send_end_time ?: '07:00';
+
+        $targetDay = $nowWib->copy()->startOfDay();
+        if ($forceTomorrow || $this->last_auto_send_date?->format('Y-m-d') === $nowWib->toDateString()) {
+            $targetDay->addDay();
+        }
+
+        $windowStart = Carbon::parse($targetDay->toDateString().' '.$startStr.':00', 'Asia/Jakarta');
+        $windowEnd = Carbon::parse($targetDay->toDateString().' '.$endStr.':00', 'Asia/Jakarta');
+
+        if ($windowEnd->lte($windowStart)) {
+            $windowEnd = $windowStart->copy()->addHour();
+        }
+
+        // Jika hari ini jendela waktu sudah lewat, pindahkan ke besok
+        if (! $forceTomorrow && $nowWib->gte($windowEnd)) {
+            $windowStart->addDay();
+            $windowEnd->addDay();
+        }
+
+        // Jika masih di tengah-tengah jendela hari ini, pilih sisa waktu yang masih di depan
+        $effectiveStart = $windowStart->copy();
+        if (! $forceTomorrow && $nowWib->gt($windowStart) && $nowWib->lt($windowEnd)) {
+            $effectiveStart = $nowWib->copy()->addMinute()->startOfMinute();
+            if ($effectiveStart->gte($windowEnd)) {
+                $windowStart->addDay();
+                $windowEnd->addDay();
+                $effectiveStart = $windowStart->copy();
+            }
+        }
+
+        $diffSeconds = max(60, (int) $effectiveStart->diffInSeconds($windowEnd));
+        $randomOffset = random_int(0, max(0, $diffSeconds - 1));
+
+        return $effectiveStart->copy()->addSeconds($randomOffset);
     }
 
     public static function maskToken(string $token): string

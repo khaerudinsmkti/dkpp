@@ -68,6 +68,17 @@ class PanelHargaController extends Controller
             'token_expires_at' => $setting?->token_expires_at?->format('d M Y H:i'),
             'token_is_expired' => $setting?->token_expires_at ? $setting->token_expires_at->isPast() : false,
             'token_subject' => $setting?->token_subject,
+            'auto_send_enabled' => (bool) ($setting?->auto_send_enabled ?? false),
+            'auto_send_start_time' => $setting?->auto_send_start_time ?: '06:00',
+            'auto_send_end_time' => $setting?->auto_send_end_time ?: '07:00',
+            'auto_copy_if_empty' => (bool) ($setting?->auto_copy_if_empty ?? true),
+            'next_auto_send_at' => $setting?->next_auto_send_at
+                ? $setting->next_auto_send_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                : null,
+            'last_auto_send_at' => $setting?->last_auto_send_at
+                ? $setting->last_auto_send_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                : null,
+            'last_auto_send_summary' => $setting?->last_auto_send_summary,
             'updated_by_name' => $setting?->updater?->name,
             'updated_at' => $setting?->updated_at?->format('d M Y H:i'),
         ];
@@ -139,6 +150,60 @@ class PanelHargaController extends Controller
         }
 
         return back()->with('success', 'Token Panel Harga berhasil dihapus.');
+    }
+
+    public function saveAutoSend(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'auto_send_enabled' => ['required', 'boolean'],
+            'auto_send_start_time' => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'auto_send_end_time' => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'auto_copy_if_empty' => ['required', 'boolean'],
+        ]);
+
+        if ($validated['auto_send_end_time'] <= $validated['auto_send_start_time']) {
+            return back()->withErrors([
+                'auto_send_end_time' => 'Jam selesai harus lebih besar dari jam mulai.',
+            ]);
+        }
+
+        $setting = PanelHargaSetting::first() ?? new PanelHargaSetting([
+            'api_url' => PanelHargaSetting::DEFAULT_API_URL,
+        ]);
+
+        $setting->auto_send_enabled = (bool) $validated['auto_send_enabled'];
+        $setting->auto_send_start_time = $validated['auto_send_start_time'];
+        $setting->auto_send_end_time = $validated['auto_send_end_time'];
+        $setting->auto_copy_if_empty = (bool) $validated['auto_copy_if_empty'];
+        $setting->next_auto_send_at = $setting->auto_send_enabled
+            ? $setting->generateNextRandomSchedule(now('Asia/Jakarta'), false)
+            : null;
+        $setting->updated_by = $request->user()?->id;
+        $setting->save();
+
+        $msg = $setting->auto_send_enabled && $setting->next_auto_send_at
+            ? 'Kirim otomatis aktif! Jadwal acak berikutnya: '.$setting->next_auto_send_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB.'
+            : 'Kirim otomatis harian berhasil dinonaktifkan.';
+
+        return back()->with('success', $msg);
+    }
+
+    public function rerollAutoSend(Request $request): RedirectResponse
+    {
+        $setting = PanelHargaSetting::first();
+        if (! $setting || ! $setting->auto_send_enabled) {
+            return back()->withErrors([
+                'error' => 'Aktifkan kirim otomatis terlebih dahulu sebelum mengacak ulang jadwal.',
+            ]);
+        }
+
+        $next = $setting->generateNextRandomSchedule(now('Asia/Jakarta'), false);
+        $setting->update([
+            'next_auto_send_at' => $next,
+            'updated_by' => $request->user()?->id,
+        ]);
+
+        return back()->with('success', 'Menit jadwal berhasil diacak ulang ke '.$next->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB.');
     }
 
     public function downloadTemplate(): StreamedResponse

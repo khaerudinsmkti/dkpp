@@ -630,6 +630,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/token', [\App\Http\Controllers\PanelHargaController::class, 'clearToken'])
             ->middleware('module.permission:panel_harga,delete')
             ->name('token.clear');
+        Route::post('/auto-send', [\App\Http\Controllers\PanelHargaController::class, 'saveAutoSend'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('auto-send.save');
+        Route::post('/auto-send/reroll', [\App\Http\Controllers\PanelHargaController::class, 'rerollAutoSend'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('auto-send.reroll');
         Route::post('/parse-excel', [\App\Http\Controllers\PanelHargaController::class, 'parseExcel'])
             ->middleware('module.permission:panel_harga,import_export')
             ->name('parse-excel');
