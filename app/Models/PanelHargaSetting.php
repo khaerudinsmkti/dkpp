@@ -23,11 +23,20 @@ use Illuminate\Support\Facades\Crypt;
     'last_auto_send_date',
     'last_auto_send_at',
     'last_auto_send_summary',
+    'auto_sync_consumer_enabled',
+    'auto_sync_consumer_time',
+    'auto_sync_market_id',
+    'auto_sync_province_id',
+    'last_auto_sync_date',
+    'last_auto_sync_at',
+    'last_auto_sync_summary',
     'updated_by',
 ])]
 class PanelHargaSetting extends Model
 {
     public const DEFAULT_API_URL = 'https://api-panelhargav2.badanpangan.go.id/api/cms/report/eceran/store';
+
+    public const DEFAULT_REPORT_API_URL = 'https://api-panelhargav2.badanpangan.go.id/api/cms/report/eceran';
 
     protected function casts(): array
     {
@@ -38,6 +47,10 @@ class PanelHargaSetting extends Model
             'next_auto_send_at' => 'datetime',
             'last_auto_send_date' => 'date:Y-m-d',
             'last_auto_send_at' => 'datetime',
+            'auto_sync_consumer_enabled' => 'boolean',
+            'auto_sync_market_id' => 'integer',
+            'last_auto_sync_date' => 'date:Y-m-d',
+            'last_auto_sync_at' => 'datetime',
         ];
     }
 

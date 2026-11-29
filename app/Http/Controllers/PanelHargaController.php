@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Market;
 use App\Models\PanelHargaLog;
 use App\Models\PanelHargaSetting;
+use App\Services\PanelHargaSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,9 +81,27 @@ class PanelHargaController extends Controller
                 ? $setting->last_auto_send_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
                 : null,
             'last_auto_send_summary' => $setting?->last_auto_send_summary,
+            'auto_sync_consumer_enabled' => (bool) ($setting?->auto_sync_consumer_enabled ?? false),
+            'auto_sync_consumer_time' => $setting?->auto_sync_consumer_time ?: '08:30',
+            'auto_sync_market_id' => $setting?->auto_sync_market_id,
+            'auto_sync_province_id' => $setting?->auto_sync_province_id ?: '12',
+            'last_auto_sync_at' => $setting?->last_auto_sync_at
+                ? $setting->last_auto_sync_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                : null,
+            'last_auto_sync_summary' => $setting?->last_auto_sync_summary,
             'updated_by_name' => $setting?->updater?->name,
             'updated_at' => $setting?->updated_at?->format('d M Y H:i'),
         ];
+
+        $markets = Market::orderByDesc('is_active')
+            ->orderBy('order')
+            ->get(['id', 'name', 'is_active'])
+            ->map(fn (Market $m) => [
+                'id' => $m->id,
+                'name' => $m->name,
+                'is_active' => (bool) $m->is_active,
+            ])
+            ->values();
 
         $logs = PanelHargaLog::with('user')
             ->orderByDesc('sent_at')
@@ -95,6 +115,7 @@ class PanelHargaController extends Controller
 
         return Inertia::render('panel-harga/index', [
             'setting' => $settingData,
+            'markets' => $markets,
             'masterKomoditas' => self::MASTER_KOMODITAS,
             'logs' => $logs,
             'statistics' => [
@@ -204,6 +225,64 @@ class PanelHargaController extends Controller
         ]);
 
         return back()->with('success', 'Menit jadwal berhasil diacak ulang ke '.$next->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB.');
+    }
+
+    public function saveAutoSyncConsumer(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'auto_sync_consumer_enabled' => ['required', 'boolean'],
+            'auto_sync_consumer_time' => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'auto_sync_market_id' => ['nullable', 'integer', 'exists:markets,id'],
+            'auto_sync_province_id' => ['required', 'string', 'max:10'],
+        ]);
+
+        $setting = PanelHargaSetting::first() ?? new PanelHargaSetting([
+            'api_url' => PanelHargaSetting::DEFAULT_API_URL,
+        ]);
+
+        $setting->auto_sync_consumer_enabled = (bool) $validated['auto_sync_consumer_enabled'];
+        $setting->auto_sync_consumer_time = $validated['auto_sync_consumer_time'];
+        $setting->auto_sync_market_id = $validated['auto_sync_market_id'] ?? null;
+        $setting->auto_sync_province_id = trim($validated['auto_sync_province_id']) ?: '12';
+        $setting->updated_by = $request->user()?->id;
+        $setting->save();
+
+        return back()->with(
+            'success',
+            $setting->auto_sync_consumer_enabled
+                ? "Tarik otomatis ke Harga Konsumen aktif setiap hari pukul {$setting->auto_sync_consumer_time} WIB."
+                : 'Tarik otomatis ke Harga Konsumen dinonaktifkan.'
+        );
+    }
+
+    public function syncConsumerNow(Request $request, PanelHargaSyncService $syncService): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'market_id' => ['nullable', 'integer', 'exists:markets,id'],
+            'province_id' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        $setting = PanelHargaSetting::first();
+        $marketId = isset($validated['market_id']) ? (int) $validated['market_id'] : $setting?->auto_sync_market_id;
+        $provinceId = trim((string) ($validated['province_id'] ?? $setting?->auto_sync_province_id ?? '12')) ?: '12';
+
+        $result = $syncService->syncDateToConsumerPrices(
+            $validated['date'],
+            $marketId,
+            $provinceId,
+            $request->user()?->id,
+        );
+
+        if ($setting) {
+            $setting->update([
+                'last_auto_sync_at' => now(),
+                'last_auto_sync_summary' => mb_substr($result['message'], 0, 250),
+                'updated_by' => $request->user()?->id,
+            ]);
+        }
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
     }
 
     public function downloadTemplate(): StreamedResponse

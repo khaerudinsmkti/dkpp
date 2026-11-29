@@ -53,6 +53,12 @@ interface KomoditasMaster {
     satuan: string;
 }
 
+interface MarketOption {
+    id: number;
+    name: string;
+    is_active: boolean;
+}
+
 interface SettingInfo {
     api_url: string;
     has_token: boolean;
@@ -67,6 +73,12 @@ interface SettingInfo {
     next_auto_send_at: string | null;
     last_auto_send_at: string | null;
     last_auto_send_summary: string | null;
+    auto_sync_consumer_enabled: boolean;
+    auto_sync_consumer_time: string;
+    auto_sync_market_id: number | null;
+    auto_sync_province_id: string;
+    last_auto_sync_at: string | null;
+    last_auto_sync_summary: string | null;
     updated_by_name: string | null;
     updated_at: string | null;
 }
@@ -109,6 +121,7 @@ interface ParsedRow {
 
 interface PageProps {
     setting: SettingInfo;
+    markets?: MarketOption[];
     masterKomoditas: KomoditasMaster[];
     logs: PanelHargaLogItem[];
     statistics: {
@@ -139,6 +152,7 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function PanelHargaIndex({
     setting,
+    markets = [],
     masterKomoditas = [],
     logs: initialLogs = [],
     statistics: initialStats,
@@ -168,6 +182,35 @@ export default function PanelHargaIndex({
     );
     const [isSavingAutoSend, setIsSavingAutoSend] = useState(false);
     const [isRerollingSchedule, setIsRerollingSchedule] = useState(false);
+
+    // =========================================================================
+    // AUTO-SYNC BAPANAS -> HARGA KONSUMEN STATE
+    // =========================================================================
+    const defaultMarketId = String(
+        setting.auto_sync_market_id ||
+            markets.find((m) => m.is_active)?.id ||
+            markets[0]?.id ||
+            ''
+    );
+    const [autoSyncEnabled, setAutoSyncEnabled] = useState(
+        setting.auto_sync_consumer_enabled
+    );
+    const [autoSyncTime, setAutoSyncTime] = useState(
+        setting.auto_sync_consumer_time || '08:30'
+    );
+    const [autoSyncMarketId, setAutoSyncMarketId] = useState(defaultMarketId);
+    const [autoSyncProvinceId, setAutoSyncProvinceId] = useState(
+        setting.auto_sync_province_id || '12'
+    );
+    const [syncDate, setSyncDate] = useState(() =>
+        new Date().toISOString().slice(0, 10)
+    );
+    const [isSavingAutoSync, setIsSavingAutoSync] = useState(false);
+    const [isSyncingNow, setIsSyncingNow] = useState(false);
+    const [lastSyncResult, setLastSyncResult] = useState<{
+        message: string;
+        items: Array<{ name: string; price: number; matched: boolean }>;
+    } | null>(null);
 
     // =========================================================================
     // UPLOAD & PREVIEW STATE
@@ -221,6 +264,12 @@ export default function PanelHargaIndex({
         setAutoStartTime(setting.auto_send_start_time || '06:00');
         setAutoEndTime(setting.auto_send_end_time || '07:00');
         setAutoCopyIfEmpty(setting.auto_copy_if_empty);
+        setAutoSyncEnabled(setting.auto_sync_consumer_enabled);
+        setAutoSyncTime(setting.auto_sync_consumer_time || '08:30');
+        if (setting.auto_sync_market_id) {
+            setAutoSyncMarketId(String(setting.auto_sync_market_id));
+        }
+        setAutoSyncProvinceId(setting.auto_sync_province_id || '12');
     }, [setting]);
 
     useEffect(() => {
@@ -368,6 +417,84 @@ export default function PanelHargaIndex({
                 onFinish: () => setIsRerollingSchedule(false),
             }
         );
+    };
+
+    const handleSaveAutoSyncConsumer = (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsSavingAutoSync(true);
+        router.post(
+            '/panel-harga/auto-sync-consumer',
+            {
+                auto_sync_consumer_enabled: autoSyncEnabled,
+                auto_sync_consumer_time: autoSyncTime,
+                auto_sync_market_id: autoSyncMarketId
+                    ? Number(autoSyncMarketId)
+                    : null,
+                auto_sync_province_id: autoSyncProvinceId.trim() || '12',
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        autoSyncEnabled
+                            ? `Tarik otomatis ke Harga Konsumen aktif setiap hari pukul ${autoSyncTime} WIB.`
+                            : 'Tarik otomatis ke Harga Konsumen dinonaktifkan.'
+                    );
+                },
+                onError: (errors) => {
+                    const first = Object.values(errors)[0];
+                    toast.error(
+                        first
+                            ? String(first)
+                            : 'Gagal menyimpan pengaturan tarik otomatis.'
+                    );
+                },
+                onFinish: () => setIsSavingAutoSync(false),
+            }
+        );
+    };
+
+    const handleSyncConsumerNow = async () => {
+        if (!setting.has_token) {
+            toast.error('Atur Token Bearer terlebih dahulu.');
+            setTokenModalOpen(true);
+            return;
+        }
+        setIsSyncingNow(true);
+        try {
+            const res = await fetch('/panel-harga/sync-consumer-now', {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': getXsrfToken(),
+                },
+                body: JSON.stringify({
+                    date: syncDate,
+                    market_id: autoSyncMarketId
+                        ? Number(autoSyncMarketId)
+                        : null,
+                    province_id: autoSyncProvinceId.trim() || '12',
+                }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                toast.success(data.message);
+                setLastSyncResult({
+                    message: data.message,
+                    items: data.items || [],
+                });
+                router.reload({ only: ['setting'] });
+            } else {
+                toast.error(
+                    data.message || 'Gagal menarik data dari API Bapanas.'
+                );
+            }
+        } catch {
+            toast.error('Kesalahan jaringan saat menarik data dari Bapanas.');
+        } finally {
+            setIsSyncingNow(false);
+        }
     };
 
     // =========================================================================
@@ -953,6 +1080,197 @@ export default function PanelHargaIndex({
                                 setiap menit agar jadwal otomatis dieksekusi tepat waktu.
                             </div>
                         </form>
+                    </CardContent>
+                </Card>
+
+                {/* CARD 0B: TARIK & SINKRONKAN RATA-RATA BAPANAS -> HARGA KONSUMEN */}
+                <Card className="border-sky-200/80 bg-gradient-to-br from-white via-sky-50/20 to-teal-50/20 shadow-xs dark:border-sky-900/60 dark:from-neutral-900">
+                    <CardHeader className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <div className="flex size-8 items-center justify-center rounded-lg bg-sky-700 text-white">
+                                    <Download className="size-4" />
+                                </div>
+                                <div>
+                                    <CardTitle className="text-sm font-extrabold text-sky-900 dark:text-sky-300">
+                                        Tarik Rata-Rata Bapanas &rarr; Database Harga Konsumen
+                                    </CardTitle>
+                                    <p className="text-[11px] text-neutral-500">
+                                        Menarik <code>data_rata_rata</code> dari API Panel Harga Bapanas dan otomatis menyimpannya ke tabel <strong>Harga Konsumen</strong> DKPP.
+                                    </p>
+                                </div>
+                            </div>
+                            <Badge
+                                className={
+                                    setting.auto_sync_consumer_enabled
+                                        ? 'bg-emerald-100 text-xs font-bold text-emerald-800'
+                                        : 'bg-neutral-100 text-xs font-bold text-neutral-600'
+                                }
+                            >
+                                {setting.auto_sync_consumer_enabled
+                                    ? `Auto ${setting.auto_sync_consumer_time} WIB`
+                                    : 'Auto Nonaktif'}
+                            </Badge>
+                        </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4 p-4">
+                        {/* Pengaturan Auto Sync Harian */}
+                        <form
+                            onSubmit={handleSaveAutoSyncConsumer}
+                            className="grid gap-3 md:grid-cols-12 md:items-end"
+                        >
+                            <div className="md:col-span-3">
+                                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-white px-3 py-2 text-xs font-bold dark:bg-neutral-900">
+                                    <Checkbox
+                                        checked={autoSyncEnabled}
+                                        onCheckedChange={(c) =>
+                                            setAutoSyncEnabled(Boolean(c))
+                                        }
+                                    />
+                                    <span>Tarik Otomatis Harian</span>
+                                </label>
+                            </div>
+
+                            <div className="space-y-1 md:col-span-2">
+                                <Label className="text-[11px] font-bold">
+                                    Jam Tarik (WIB)
+                                </Label>
+                                <Input
+                                    type="time"
+                                    value={autoSyncTime}
+                                    onChange={(e) =>
+                                        setAutoSyncTime(e.target.value)
+                                    }
+                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                />
+                            </div>
+
+                            <div className="space-y-1 md:col-span-3">
+                                <Label className="text-[11px] font-bold">
+                                    Pasar Tujuan (Harga Konsumen)
+                                </Label>
+                                <Select
+                                    value={autoSyncMarketId}
+                                    onValueChange={setAutoSyncMarketId}
+                                >
+                                    <SelectTrigger className="h-9 bg-white text-xs dark:bg-neutral-900">
+                                        <SelectValue placeholder="Pilih Pasar..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {markets.map((m) => (
+                                            <SelectItem
+                                                key={m.id}
+                                                value={String(m.id)}
+                                            >
+                                                {m.name}
+                                                {m.is_active ? ' (Aktif)' : ''}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="space-y-1 md:col-span-2">
+                                <Label className="text-[11px] font-bold">
+                                    Province ID
+                                </Label>
+                                <Input
+                                    type="text"
+                                    value={autoSyncProvinceId}
+                                    onChange={(e) =>
+                                        setAutoSyncProvinceId(e.target.value)
+                                    }
+                                    placeholder="12"
+                                    className="h-9 bg-white font-mono text-xs dark:bg-neutral-900"
+                                />
+                            </div>
+
+                            <div className="md:col-span-2">
+                                <Button
+                                    type="submit"
+                                    disabled={isSavingAutoSync}
+                                    className="h-9 w-full bg-sky-700 text-xs font-bold text-white hover:bg-sky-800"
+                                >
+                                    {isSavingAutoSync && (
+                                        <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                    )}
+                                    Simpan Auto
+                                </Button>
+                            </div>
+                        </form>
+
+                        {/* Tarik Manual 1-Klik */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200/70 bg-white/80 px-3.5 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900/70">
+                            <div className="space-y-0.5">
+                                <div className="font-bold text-neutral-800 dark:text-neutral-200">
+                                    Tarik Manual Sekarang (Per Tanggal)
+                                </div>
+                                {setting.last_auto_sync_summary ? (
+                                    <div className="text-[11px] text-neutral-500">
+                                        Sinkronisasi terakhir (
+                                        {setting.last_auto_sync_at}):{' '}
+                                        <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                                            {setting.last_auto_sync_summary}
+                                        </span>
+                                    </div>
+                                ) : (
+                                    <div className="text-[11px] text-neutral-500">
+                                        Pilih tanggal lalu klik tombol untuk menarik rata-rata dari Bapanas langsung ke Harga Konsumen.
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Input
+                                    type="date"
+                                    value={syncDate}
+                                    onChange={(e) =>
+                                        setSyncDate(e.target.value)
+                                    }
+                                    className="h-8 w-36 bg-white text-xs dark:bg-neutral-900"
+                                />
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isSyncingNow}
+                                    onClick={handleSyncConsumerNow}
+                                    className="h-8 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
+                                >
+                                    {isSyncingNow ? (
+                                        <Loader2 className="size-3.5 animate-spin" />
+                                    ) : (
+                                        <RefreshCw className="size-3.5" />
+                                    )}
+                                    Tarik &amp; Simpan ke Harga Konsumen
+                                </Button>
+                            </div>
+                        </div>
+
+                        {lastSyncResult && lastSyncResult.items.length > 0 && (
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
+                                <div className="mb-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                                    {lastSyncResult.message}
+                                </div>
+                                <div className="grid gap-1.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                                    {lastSyncResult.items
+                                        .filter((it) => it.matched && it.price > 0)
+                                        .map((it, idx) => (
+                                            <div
+                                                key={`${it.name}-${idx}`}
+                                                className="flex items-center justify-between rounded-lg border border-emerald-200/70 bg-white px-2.5 py-1 text-[11px] dark:border-neutral-700 dark:bg-neutral-900"
+                                            >
+                                                <span className="truncate pr-2 text-neutral-700 dark:text-neutral-300">
+                                                    {it.name}
+                                                </span>
+                                                <span className="font-mono font-bold text-[#006565]">
+                                                    {formatRupiah(it.price)}
+                                                </span>
+                                            </div>
+                                        ))}
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 

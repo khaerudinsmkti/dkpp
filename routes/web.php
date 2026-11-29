@@ -636,6 +636,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/auto-send/reroll', [\App\Http\Controllers\PanelHargaController::class, 'rerollAutoSend'])
             ->middleware('module.permission:panel_harga,update')
             ->name('auto-send.reroll');
+        Route::post('/auto-sync-consumer', [\App\Http\Controllers\PanelHargaController::class, 'saveAutoSyncConsumer'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('auto-sync-consumer.save');
+        Route::post('/sync-consumer-now', [\App\Http\Controllers\PanelHargaController::class, 'syncConsumerNow'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('sync-consumer-now');
         Route::post('/parse-excel', [\App\Http\Controllers\PanelHargaController::class, 'parseExcel'])
             ->middleware('module.permission:panel_harga,import_export')
             ->name('parse-excel');

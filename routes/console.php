@@ -12,3 +12,8 @@ Schedule::command('panel-harga:auto-send')
     ->everyMinute()
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping(30);
+
+Schedule::command('panel-harga:sync-consumer')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping(15);
