@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -61,9 +62,9 @@ class PanelHargaSetting extends Model
     /**
      * Generate a random scheduled time between start_time and end_time in WIB (Asia/Jakarta).
      */
-    public function generateNextRandomSchedule(?Carbon $referenceWib = null, bool $forceTomorrow = false): Carbon
+    public function generateNextRandomSchedule(?CarbonInterface $referenceWib = null, bool $forceTomorrow = false): Carbon
     {
-        $nowWib = ($referenceWib ?? now('Asia/Jakarta'))->copy()->timezone('Asia/Jakarta');
+        $nowWib = Carbon::instance($referenceWib ?? now('Asia/Jakarta'))->timezone('Asia/Jakarta');
         $startStr = $this->auto_send_start_time ?: '06:00';
         $endStr = $this->auto_send_end_time ?: '07:00';
 
@@ -99,7 +100,9 @@ class PanelHargaSetting extends Model
         $diffSeconds = max(60, (int) $effectiveStart->diffInSeconds($windowEnd));
         $randomOffset = random_int(0, max(0, $diffSeconds - 1));
 
-        return $effectiveStart->copy()->addSeconds($randomOffset);
+        return $effectiveStart->copy()
+            ->addSeconds($randomOffset)
+            ->timezone((string) config('app.timezone', 'UTC'));
     }
 
     public static function maskToken(string $token): string
