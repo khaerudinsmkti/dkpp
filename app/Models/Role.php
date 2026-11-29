@@ -104,6 +104,13 @@ class Role extends Model
             'description' => 'Pencatatan harga harian 25 komoditas pangan tingkat konsumen per pasar',
         ],
         [
+            'key' => 'panel_harga',
+            'name' => 'Panel Harga Pangan (Bapanas)',
+            'category' => 'Pemantauan Pangan',
+            'route_hint' => '/panel-harga',
+            'description' => 'Import Excel, pengaturan token terenkripsi, pengiriman ke API Panel Harga Bapanas, dan riwayat log',
+        ],
+        [
             'key' => 'producer_prices',
             'name' => 'Harga Pangan Produsen',
             'category' => 'Pemantauan Pangan',
@@ -374,6 +381,17 @@ class Role extends Model
                     'commodities' => ['view'],
                     'pph_food_groups' => ['view'],
                     'markets' => ['view'],
+                ]),
+            ],
+            [
+                'name' => 'Petugas Panel Harga',
+                'slug' => 'panel-harga',
+                'description' => 'Role khusus pengelola upload Excel, pengaturan token, dan pengiriman data ke API Panel Harga Badan Pangan Nasional.',
+                'color' => 'teal',
+                'is_system' => true,
+                'is_active' => true,
+                'permissions' => self::buildMatrix([
+                    'panel_harga' => 'all',
                 ]),
             ],
         ];

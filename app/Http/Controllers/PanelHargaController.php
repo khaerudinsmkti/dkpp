@@ -1,0 +1,561 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PanelHargaLog;
+use App\Models\PanelHargaSetting;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
+use Inertia\Inertia;
+use Inertia\Response;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class PanelHargaController extends Controller
+{
+    /**
+     * Master 27 komoditas eceran Panel Harga Badan Pangan Nasional.
+     *
+     * @var array<int, array{id: string, nama: string, satuan: string}>
+     */
+    public const MASTER_KOMODITAS = [
+        ['id' => '34', 'nama' => 'Daging Sapi Murni', 'satuan' => 'Rp./Kg'],
+        ['id' => '27', 'nama' => 'Beras Premium', 'satuan' => 'Rp./Kg'],
+        ['id' => '28', 'nama' => 'Beras Medium', 'satuan' => 'Rp./Kg'],
+        ['id' => '109', 'nama' => 'Beras SPHP', 'satuan' => 'Rp/kg'],
+        ['id' => '165', 'nama' => 'Beras Medium Non SPHP', 'satuan' => 'Rp/kg'],
+        ['id' => '166', 'nama' => 'Beras Khusus (Lokal)', 'satuan' => 'Rp/kg'],
+        ['id' => '102', 'nama' => 'Jagung Tk Peternak', 'satuan' => 'Rp/kg'],
+        ['id' => '29', 'nama' => 'Kedelai Biji Kering (Impor)', 'satuan' => 'Rp./Kg'],
+        ['id' => '30', 'nama' => 'Bawang Merah', 'satuan' => 'Rp./Kg'],
+        ['id' => '31', 'nama' => 'Bawang Putih Bonggol', 'satuan' => 'Rp./Kg'],
+        ['id' => '32', 'nama' => 'Cabai Merah Keriting', 'satuan' => 'Rp./Kg'],
+        ['id' => '126', 'nama' => 'Cabai Merah Besar', 'satuan' => 'Rp/kg'],
+        ['id' => '33', 'nama' => 'Cabai Rawit Merah', 'satuan' => 'Rp./Kg'],
+        ['id' => '35', 'nama' => 'Daging Ayam Ras', 'satuan' => 'Rp./Kg'],
+        ['id' => '36', 'nama' => 'Telur Ayam Ras', 'satuan' => 'Rp./Kg'],
+        ['id' => '37', 'nama' => 'Gula Konsumsi', 'satuan' => 'Rp./Kg'],
+        ['id' => '38', 'nama' => 'Minyak Goreng Kemasan', 'satuan' => 'Rp./Liter'],
+        ['id' => '101', 'nama' => 'Minyak Goreng Curah', 'satuan' => 'Rp./Liter'],
+        ['id' => '40', 'nama' => 'Tepung Terigu (Curah)', 'satuan' => 'Rp./Kg'],
+        ['id' => '127', 'nama' => 'Minyakita', 'satuan' => 'Rp/Liter'],
+        ['id' => '108', 'nama' => 'Tepung Terigu Kemasan', 'satuan' => 'Rp/kg'],
+        ['id' => '104', 'nama' => 'Ikan Kembung', 'satuan' => 'Rp./Kg'],
+        ['id' => '105', 'nama' => 'Ikan Tongkol', 'satuan' => 'Rp./Kg'],
+        ['id' => '106', 'nama' => 'Ikan Bandeng', 'satuan' => 'Rp./Kg'],
+        ['id' => '107', 'nama' => 'Garam Konsumsi', 'satuan' => 'Rp/kg'],
+        ['id' => '149', 'nama' => 'Daging Kerbau Beku (Impor Luar Negeri)', 'satuan' => 'Rp./Kg'],
+        ['id' => '152', 'nama' => 'Daging Kerbau Segar (Lokal)', 'satuan' => 'Rp./Kg'],
+    ];
+
+    public function index(): Response
+    {
+        $setting = PanelHargaSetting::with('updater')->first();
+
+        $settingData = [
+            'api_url' => $setting?->api_url ?: PanelHargaSetting::DEFAULT_API_URL,
+            'has_token' => (bool) ($setting && $setting->encrypted_token),
+            'token_masked' => $setting?->token_masked,
+            'token_expires_at' => $setting?->token_expires_at?->format('d M Y H:i'),
+            'token_is_expired' => $setting?->token_expires_at ? $setting->token_expires_at->isPast() : false,
+            'token_subject' => $setting?->token_subject,
+            'updated_by_name' => $setting?->updater?->name,
+            'updated_at' => $setting?->updated_at?->format('d M Y H:i'),
+        ];
+
+        $logs = PanelHargaLog::with('user')
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id')
+            ->limit(250)
+            ->get()
+            ->map(fn (PanelHargaLog $log) => $this->formatLog($log))
+            ->values();
+
+        $today = now()->toDateString();
+
+        return Inertia::render('panel-harga/index', [
+            'setting' => $settingData,
+            'masterKomoditas' => self::MASTER_KOMODITAS,
+            'logs' => $logs,
+            'statistics' => [
+                'total_logs' => PanelHargaLog::count(),
+                'today_count' => PanelHargaLog::whereDate('sent_at', $today)->count(),
+                'success_count' => PanelHargaLog::where('status', 'success')->count(),
+                'failed_count' => PanelHargaLog::where('status', 'failed')->count(),
+            ],
+        ]);
+    }
+
+    public function saveToken(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'api_url' => ['required', 'url', 'max:500'],
+            'token' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $setting = PanelHargaSetting::first() ?? new PanelHargaSetting;
+        $setting->api_url = trim($validated['api_url']);
+
+        $rawToken = trim((string) ($validated['token'] ?? ''));
+        if ($rawToken !== '') {
+            // Hapus prefix "Bearer " jika user menyalin lengkap
+            $rawToken = preg_replace('/^bearer\s+/i', '', $rawToken) ?? $rawToken;
+            $rawToken = trim($rawToken);
+
+            $meta = PanelHargaSetting::parseJwtMeta($rawToken);
+
+            $setting->encrypted_token = Crypt::encryptString($rawToken);
+            $setting->token_masked = PanelHargaSetting::maskToken($rawToken);
+            $setting->token_expires_at = $meta['exp'] ? Carbon::createFromTimestamp($meta['exp']) : null;
+            $setting->token_subject = $meta['sub'];
+        }
+
+        $setting->updated_by = $request->user()?->id;
+        $setting->save();
+
+        return back()->with('success', 'Pengaturan token Panel Harga berhasil disimpan secara terenkripsi.');
+    }
+
+    public function clearToken(Request $request): RedirectResponse
+    {
+        $setting = PanelHargaSetting::first();
+        if ($setting) {
+            $setting->update([
+                'encrypted_token' => null,
+                'token_masked' => null,
+                'token_expires_at' => null,
+                'token_subject' => null,
+                'updated_by' => $request->user()?->id,
+            ]);
+        }
+
+        return back()->with('success', 'Token Panel Harga berhasil dihapus.');
+    }
+
+    public function downloadTemplate(): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet;
+
+        // Sheet 1: Input Harian
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Input Harian');
+
+        $baseHeaders = [
+            'STATUS_KIRIM',
+            'Nama Usaha',
+            'Nama Lokasi',
+            'Alamat Lokasi',
+            'Nama Kontak',
+            'Telepon',
+            'Alasan Laporan',
+        ];
+        $headers = array_merge($baseHeaders, array_column(self::MASTER_KOMODITAS, 'nama'));
+
+        foreach ($headers as $idx => $label) {
+            $colLetter = Coordinate::stringFromColumnIndex($idx + 1);
+            $cell = "{$colLetter}1";
+            $sheet->setCellValue($cell, $label);
+            $sheet->getColumnDimension($colLetter)->setWidth($idx < 7 ? 20 : 18);
+        }
+
+        $lastCol = Coordinate::stringFromColumnIndex(count($headers));
+        $sheet->getStyle("A1:{$lastCol}1")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '006565']],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(28);
+        $sheet->freezePane('C2');
+
+        // Baris contoh
+        $sheet->setCellValue('A2', '');
+        $sheet->setCellValue('B2', 'Uut Beef');
+        $sheet->setCellValue('C2', 'Pasar Indramayu');
+        $sheet->setCellValue('D2', 'Jl. Ps. Baru, Karangmalang, Kec. Indramayu, Kab. Indramayu');
+        $sheet->setCellValue('E2', 'Uut');
+        $sheet->setCellValue('F2', '085224521065');
+        $sheet->setCellValue('G2', '');
+        $sheet->setCellValue('H2', 150000);
+
+        // Sheet 2: Referensi Komoditas
+        $refSheet = $spreadsheet->createSheet();
+        $refSheet->setTitle('Referensi Komoditas');
+        $refSheet->setCellValue('A1', 'ID API');
+        $refSheet->setCellValue('B1', 'Nama Komoditas (Header Kolom)');
+        $refSheet->setCellValue('C1', 'Satuan');
+
+        $refSheet->getStyle('A1:C1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '006565']],
+        ]);
+
+        foreach (self::MASTER_KOMODITAS as $i => $kom) {
+            $rowNum = $i + 2;
+            $refSheet->setCellValue("A{$rowNum}", $kom['id']);
+            $refSheet->setCellValue("B{$rowNum}", $kom['nama']);
+            $refSheet->setCellValue("C{$rowNum}", $kom['satuan']);
+        }
+
+        $refSheet->getColumnDimension('A')->setWidth(12);
+        $refSheet->getColumnDimension('B')->setWidth(42);
+        $refSheet->getColumnDimension('C')->setWidth(16);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $filename = 'Template_Import_Panel_Harga_Bapanas.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function parseExcel(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
+        ]);
+
+        $file = $request->file('file');
+        if (! $file) {
+            return response()->json(['message' => 'File tidak ditemukan.'], 422);
+        }
+
+        try {
+            $spreadsheet = IOFactory::load($file->getRealPath());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal membaca file Excel: '.$e->getMessage(),
+            ], 422);
+        }
+
+        $sheet = $spreadsheet->getSheetByName('Input Harian') ?? $spreadsheet->getSheet(0);
+        $rawRows = $sheet->toArray(null, true, false, false);
+
+        if (count($rawRows) < 2) {
+            return response()->json([
+                'message' => 'File Excel kosong atau tidak memiliki baris data di bawah header.',
+            ], 422);
+        }
+
+        // Cari baris header (mengandung "Nama Usaha")
+        $headerRowIndex = 0;
+        foreach ($rawRows as $idx => $r) {
+            $normalizedCells = array_map(fn ($v) => strtolower(trim((string) $v)), $r);
+            if (in_array('nama usaha', $normalizedCells, true)) {
+                $headerRowIndex = $idx;
+                break;
+            }
+        }
+
+        $headerCells = $rawRows[$headerRowIndex];
+        $headerMap = [];
+        foreach ($headerCells as $colIdx => $label) {
+            $key = strtolower(trim((string) $label));
+            if ($key !== '') {
+                $headerMap[$key] = $colIdx;
+            }
+        }
+
+        if (! isset($headerMap['nama usaha'])) {
+            return response()->json([
+                'message' => 'Kolom "Nama Usaha" tidak ditemukan pada file Excel. Gunakan Template Excel resmi.',
+            ], 422);
+        }
+
+        $getCell = function (array $row, string $headerName) use ($headerMap): string {
+            $key = strtolower(trim($headerName));
+            if (! isset($headerMap[$key])) {
+                return '';
+            }
+            $val = $row[$headerMap[$key]] ?? '';
+
+            return trim((string) $val);
+        };
+
+        $parsedRows = [];
+        $skippedAlreadySent = 0;
+
+        for ($i = $headerRowIndex + 1; $i < count($rawRows); $i++) {
+            $row = $rawRows[$i];
+            $namaUsaha = $getCell($row, 'Nama Usaha');
+            if ($namaUsaha === '') {
+                continue;
+            }
+
+            $statusKirim = $getCell($row, 'STATUS_KIRIM');
+            if (strtolower($statusKirim) === 'terkirim') {
+                $skippedAlreadySent++;
+                continue;
+            }
+
+            $prices = [];
+            $filledCount = 0;
+            foreach (self::MASTER_KOMODITAS as $kom) {
+                $rawVal = $getCell($row, $kom['nama']);
+                $clean = preg_replace('/[^0-9]/', '', $rawVal) ?? '';
+                $numStr = $clean === '' ? '0' : (string) ((int) $clean);
+                $prices[$kom['id']] = $numStr;
+                if ((int) $numStr > 0) {
+                    $filledCount++;
+                }
+            }
+
+            $parsedRows[] = [
+                'row_number' => $i + 1,
+                'nama_usaha' => $namaUsaha,
+                'location_name' => $getCell($row, 'Nama Lokasi') ?: 'Pasar Indramayu',
+                'location' => $getCell($row, 'Alamat Lokasi'),
+                'responden_name' => $getCell($row, 'Nama Kontak'),
+                'responden_phone' => $getCell($row, 'Telepon'),
+                'alasan_laporan' => $getCell($row, 'Alasan Laporan'),
+                'prices' => $prices,
+                'filled_count' => $filledCount,
+            ];
+        }
+
+        if (count($parsedRows) === 0) {
+            return response()->json([
+                'message' => $skippedAlreadySent > 0
+                    ? "Semua baris ({$skippedAlreadySent} baris) sudah berstatus \"Terkirim\"."
+                    : 'Tidak ada baris pedagang yang valid untuk dikirim.',
+            ], 422);
+        }
+
+        return response()->json([
+            'filename' => $file->getClientOriginalName(),
+            'sheet_name' => $sheet->getTitle(),
+            'skipped_count' => $skippedAlreadySent,
+            'rows' => $parsedRows,
+        ]);
+    }
+
+    public function sendRow(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'batch_code' => ['required', 'string', 'max:50'],
+            'nama_usaha' => ['required', 'string', 'max:255'],
+            'location_name' => ['nullable', 'string', 'max:255'],
+            'location' => ['nullable', 'string', 'max:500'],
+            'responden_name' => ['nullable', 'string', 'max:255'],
+            'responden_phone' => ['nullable', 'string', 'max:100'],
+            'alasan_laporan' => ['nullable', 'string', 'max:500'],
+            'prices' => ['required', 'array'],
+        ]);
+
+        $setting = PanelHargaSetting::first();
+        $token = $setting?->getDecryptedToken();
+
+        if (! $token) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Token Bearer Panel Harga belum diatur. Silakan simpan token terlebih dahulu di Pengaturan Token.',
+            ], 422);
+        }
+
+        $apiUrl = $setting->api_url ?: PanelHargaSetting::DEFAULT_API_URL;
+        $pricesInput = $validated['prices'];
+
+        $values = [];
+        $filledCount = 0;
+        foreach (self::MASTER_KOMODITAS as $kom) {
+            $raw = (string) ($pricesInput[$kom['id']] ?? '0');
+            $clean = preg_replace('/[^0-9]/', '', $raw) ?? '';
+            $val = $clean === '' ? '0' : (string) ((int) $clean);
+            $values[] = $val;
+            if ((int) $val > 0) {
+                $filledCount++;
+            }
+        }
+
+        $payload = [
+            'id' => array_column(self::MASTER_KOMODITAS, 'id'),
+            'nama' => array_column(self::MASTER_KOMODITAS, 'nama'),
+            'satuan' => array_column(self::MASTER_KOMODITAS, 'satuan'),
+            'value' => $values,
+            'location_name' => trim((string) ($validated['location_name'] ?? '')) ?: 'Pasar Indramayu',
+            'responden_name' => trim((string) ($validated['responden_name'] ?? '')),
+            'responden_phone' => trim((string) ($validated['responden_phone'] ?? '')),
+            'location' => trim((string) ($validated['location'] ?? '')),
+            'foto' => '',
+            'nama_usaha' => trim($validated['nama_usaha']),
+            'alasan_laporan' => trim((string) ($validated['alasan_laporan'] ?? '')),
+            'penyebab' => '',
+        ];
+
+        $result = $this->dispatchToApi($apiUrl, $token, $payload);
+
+        $log = PanelHargaLog::create([
+            'batch_code' => $validated['batch_code'],
+            'user_id' => $request->user()?->id,
+            'nama_usaha' => $payload['nama_usaha'],
+            'location_name' => $payload['location_name'],
+            'location' => $payload['location'],
+            'responden_name' => $payload['responden_name'],
+            'responden_phone' => $payload['responden_phone'],
+            'alasan_laporan' => $payload['alasan_laporan'],
+            'filled_commodities_count' => $filledCount,
+            'status' => $result['ok'] ? 'success' : 'failed',
+            'http_status' => $result['http_status'],
+            'response_message' => $result['message'],
+            'payload' => $payload,
+            'response_body' => $result['body'],
+            'sent_at' => now(),
+        ]);
+
+        $log->load('user');
+
+        return response()->json([
+            'ok' => $result['ok'],
+            'http_status' => $result['http_status'],
+            'message' => $result['message'],
+            'log' => $this->formatLog($log),
+        ]);
+    }
+
+    public function retryLog(Request $request, PanelHargaLog $panelHargaLog): JsonResponse
+    {
+        $setting = PanelHargaSetting::first();
+        $token = $setting?->getDecryptedToken();
+
+        if (! $token) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Token Bearer Panel Harga belum diatur.',
+            ], 422);
+        }
+
+        $payload = $panelHargaLog->payload;
+        if (! is_array($payload) || empty($payload)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Payload log tidak tersedia untuk dikirim ulang.',
+            ], 422);
+        }
+
+        $apiUrl = $setting->api_url ?: PanelHargaSetting::DEFAULT_API_URL;
+        $result = $this->dispatchToApi($apiUrl, $token, $payload);
+
+        $panelHargaLog->update([
+            'user_id' => $request->user()?->id ?? $panelHargaLog->user_id,
+            'status' => $result['ok'] ? 'success' : 'failed',
+            'http_status' => $result['http_status'],
+            'response_message' => $result['message'],
+            'response_body' => $result['body'],
+            'sent_at' => now(),
+        ]);
+
+        $panelHargaLog->load('user');
+
+        return response()->json([
+            'ok' => $result['ok'],
+            'http_status' => $result['http_status'],
+            'message' => $result['message'],
+            'log' => $this->formatLog($panelHargaLog),
+        ]);
+    }
+
+    public function destroyLog(PanelHargaLog $panelHargaLog): RedirectResponse
+    {
+        $panelHargaLog->delete();
+
+        return back()->with('success', 'Riwayat log pengiriman berhasil dihapus.');
+    }
+
+    /**
+     * Execute HTTP POST request to Panel Harga API.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{ok: bool, http_status: int|null, message: string, body: array<string, mixed>|null}
+     */
+    private function dispatchToApi(string $apiUrl, string $token, array $payload): array
+    {
+        try {
+            $response = Http::withToken($token)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'Origin' => 'https://petugaspanelharga.badanpangan.go.id',
+                    'Referer' => 'https://petugaspanelharga.badanpangan.go.id/',
+                ])
+                ->timeout(30)
+                ->post($apiUrl, $payload);
+
+            $status = $response->status();
+            $json = $response->json();
+            $body = is_array($json) ? $json : ['raw' => mb_substr($response->body(), 0, 1000)];
+
+            if ($response->successful()) {
+                $msg = is_array($json) && isset($json['message'])
+                    ? (string) $json['message']
+                    : 'Berhasil dikirim ke Panel Harga.';
+
+                return [
+                    'ok' => true,
+                    'http_status' => $status,
+                    'message' => $msg,
+                    'body' => $body,
+                ];
+            }
+
+            $errMsg = is_array($json) && isset($json['message'])
+                ? (string) $json['message']
+                : "HTTP {$status}: ".mb_substr($response->body(), 0, 200);
+
+            return [
+                'ok' => false,
+                'http_status' => $status,
+                'message' => $errMsg,
+                'body' => $body,
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'ok' => false,
+                'http_status' => null,
+                'message' => 'Koneksi gagal: '.$e->getMessage(),
+                'body' => ['exception' => $e->getMessage()],
+            ];
+        }
+    }
+
+    /**
+     * Format PanelHargaLog model for Inertia/JSON response.
+     *
+     * @return array<string, mixed>
+     */
+    private function formatLog(PanelHargaLog $log): array
+    {
+        return [
+            'id' => $log->id,
+            'batch_code' => $log->batch_code,
+            'user_name' => $log->user?->name ?? '-',
+            'nama_usaha' => $log->nama_usaha,
+            'location_name' => $log->location_name,
+            'location' => $log->location,
+            'responden_name' => $log->responden_name,
+            'responden_phone' => $log->responden_phone,
+            'alasan_laporan' => $log->alasan_laporan,
+            'filled_commodities_count' => $log->filled_commodities_count,
+            'status' => $log->status,
+            'http_status' => $log->http_status,
+            'response_message' => $log->response_message,
+            'payload' => $log->payload,
+            'response_body' => $log->response_body,
+            'sent_at' => $log->sent_at?->format('d M Y H:i:s'),
+        ];
+    }
+}

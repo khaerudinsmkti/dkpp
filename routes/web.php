@@ -615,6 +615,53 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/npd/rekening/sync-realisasi', [\App\Http\Controllers\NpdController::class, 'syncFromRealisasi'])->name('npd.rekening.sync-realisasi');
     Route::put('/npd/rekening/{npdRekening}', [\App\Http\Controllers\NpdController::class, 'updateRekening'])->name('npd.rekening.update');
     Route::delete('/npd/rekening/{npdRekening}', [\App\Http\Controllers\NpdController::class, 'destroyRekening'])->name('npd.rekening.destroy');
+
+    // Modul Import Panel Harga Pangan (Bapanas) — Role Khusus Panel Harga & Super Admin
+    Route::prefix('panel-harga')->name('panel-harga.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\PanelHargaController::class, 'index'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('index');
+        Route::get('/template', [\App\Http\Controllers\PanelHargaController::class, 'downloadTemplate'])
+            ->middleware('module.permission:panel_harga,import_export')
+            ->name('template');
+        Route::post('/token', [\App\Http\Controllers\PanelHargaController::class, 'saveToken'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('token.save');
+        Route::delete('/token', [\App\Http\Controllers\PanelHargaController::class, 'clearToken'])
+            ->middleware('module.permission:panel_harga,delete')
+            ->name('token.clear');
+        Route::post('/parse-excel', [\App\Http\Controllers\PanelHargaController::class, 'parseExcel'])
+            ->middleware('module.permission:panel_harga,import_export')
+            ->name('parse-excel');
+        Route::post('/send-row', [\App\Http\Controllers\PanelHargaController::class, 'sendRow'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('send-row');
+        Route::post('/logs/{panelHargaLog}/retry', [\App\Http\Controllers\PanelHargaController::class, 'retryLog'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('logs.retry');
+        Route::delete('/logs/{panelHargaLog}', [\App\Http\Controllers\PanelHargaController::class, 'destroyLog'])
+            ->middleware('module.permission:panel_harga,delete')
+            ->name('logs.destroy');
+    });
+
+    // Modul Tabel Harga Pangan Harian (Editable Spreadsheet + Kirim Langsung ke API Bapanas)
+    Route::prefix('harga-pangan')->name('harga-pangan.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\HargaPanganController::class, 'index'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('index');
+        Route::post('/save-all', [\App\Http\Controllers\HargaPanganController::class, 'saveAll'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('save-all');
+        Route::post('/copy-previous', [\App\Http\Controllers\HargaPanganController::class, 'copyFromDate'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('copy-previous');
+        Route::post('/entries/{entry}/send', [\App\Http\Controllers\HargaPanganController::class, 'sendEntry'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('entries.send');
+        Route::get('/export', [\App\Http\Controllers\HargaPanganController::class, 'exportExcel'])
+            ->middleware('module.permission:panel_harga,import_export')
+            ->name('export');
+    });
 });
 
 require __DIR__.'/settings.php';

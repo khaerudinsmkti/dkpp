@@ -113,6 +113,18 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                 moduleKey: 'consumer_prices',
             },
             {
+                title: 'Harga Pangan',
+                href: '/harga-pangan',
+                icon: Table2,
+                moduleKey: 'panel_harga',
+            },
+            {
+                title: 'Panel Harga (Bapanas)',
+                href: '/panel-harga',
+                icon: Upload,
+                moduleKey: 'panel_harga',
+            },
+            {
                 title: 'Harga Produsen',
                 href: producerPricesIndex(),
                 icon: Wheat,

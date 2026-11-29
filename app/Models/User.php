@@ -97,11 +97,39 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Determine if user belongs to a Panel Harga-dedicated role.
+     */
+    public function isPanelHargaRole(): bool
+    {
+        if ($this->isSuperAdmin() || ! $this->role) {
+            return false;
+        }
+
+        $slug = strtolower((string) $this->role->slug);
+        $name = strtolower((string) $this->role->name);
+
+        if (str_contains($slug, 'panel-harga') || str_contains($name, 'panel harga')) {
+            return true;
+        }
+
+        return $this->hasPermission('panel_harga', 'view')
+            && ! $this->hasPermission('dashboard', 'view');
+    }
+
+    /**
      * Resolve default home route after login for this user.
      */
     public function defaultHomeUrl(): string
     {
-        return $this->isSppdRole() ? '/sppd-dalam-kota' : '/dashboard';
+        if ($this->isSppdRole()) {
+            return '/sppd-dalam-kota';
+        }
+
+        if ($this->isPanelHargaRole()) {
+            return '/panel-harga';
+        }
+
+        return '/dashboard';
     }
 
     /**
