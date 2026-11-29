@@ -25,7 +25,7 @@ class HargaPanganController extends Controller
     {
         $requestedDate = (string) $request->query('date', '');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDate)) {
-            $requestedDate = now()->toDateString();
+            $requestedDate = now('Asia/Jakarta')->toDateString();
         }
 
         $entries = PanelHargaEntry::whereDate('entry_date', $requestedDate)
@@ -368,7 +368,7 @@ class HargaPanganController extends Controller
     {
         $requestedDate = (string) $request->query('date', '');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDate)) {
-            $requestedDate = now()->toDateString();
+            $requestedDate = now('Asia/Jakarta')->toDateString();
         }
 
         $entries = PanelHargaEntry::whereDate('entry_date', $requestedDate)

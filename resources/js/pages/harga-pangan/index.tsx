@@ -7,6 +7,7 @@ import {
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
+    Clock,
     Copy,
     Download,
     KeyRound,
@@ -117,6 +118,32 @@ function shiftDate(dateStr: string, days: number): string {
     return `${y}-${m}-${day}`;
 }
 
+function getWibTodayDate(): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+    }).format(new Date());
+}
+
+function formatWibClock(d: Date): { dateLabel: string; timeLabel: string } {
+    const dateLabel = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+    }).format(d);
+    const timeLabel = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+    })
+        .format(d)
+        .replace(/\./g, ':');
+    return { dateLabel, timeLabel };
+}
+
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function HargaPanganIndex({
@@ -142,6 +169,16 @@ export default function HargaPanganIndex({
     const [deletedIds, setDeletedIds] = useState<number[]>([]);
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+
+    // Live clock WIB
+    const [nowClock, setNowClock] = useState<Date>(() => new Date());
+    useEffect(() => {
+        const timer = window.setInterval(() => {
+            setNowClock(new Date());
+        }, 1000);
+        return () => window.clearInterval(timer);
+    }, []);
+    const wibClock = useMemo(() => formatWibClock(nowClock), [nowClock]);
 
     // Search & filter di dalam tabel
     const [searchQuery, setSearchQuery] = useState('');
@@ -645,6 +682,17 @@ export default function HargaPanganIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs dark:border-teal-900 dark:bg-teal-950/40">
+                            <Clock className="size-4 shrink-0 text-[#006565] dark:text-teal-300" />
+                            <div className="leading-tight">
+                                <div className="font-mono text-sm font-extrabold text-[#006565] dark:text-teal-300">
+                                    {wibClock.timeLabel} WIB
+                                </div>
+                                <div className="text-[10.5px] font-medium text-neutral-600 dark:text-neutral-400">
+                                    {wibClock.dateLabel}
+                                </div>
+                            </div>
+                        </div>
                         <Button
                             type="button"
                             variant="outline"
@@ -743,11 +791,7 @@ export default function HargaPanganIndex({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={() =>
-                                    navigateToDate(
-                                        new Date().toISOString().slice(0, 10)
-                                    )
-                                }
+                                onClick={() => navigateToDate(getWibTodayDate())}
                                 className="h-9 text-xs font-bold"
                             >
                                 Hari Ini

@@ -235,9 +235,9 @@ class PanelHargaAutoSendCommand extends Command
                 'sent_at' => $sentNow,
             ]);
 
-            // Jeda acak 1,5 - 4 detik antar pedagang agar tidak terdeteksi pola bot
+            // Jeda acak 10 - 30 detik antar pedagang agar tidak terdeteksi pola bot
             if ($idx < $total - 1) {
-                usleep(random_int(1500000, 4000000));
+                sleep(random_int(10, 30));
             }
         }
 

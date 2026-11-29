@@ -203,7 +203,9 @@ export default function PanelHargaIndex({
         setting.auto_sync_province_id || '12'
     );
     const [syncDate, setSyncDate] = useState(() =>
-        new Date().toISOString().slice(0, 10)
+        new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta',
+        }).format(new Date())
     );
     const [isSavingAutoSync, setIsSavingAutoSync] = useState(false);
     const [isSyncingNow, setIsSyncingNow] = useState(false);
@@ -936,7 +938,7 @@ export default function PanelHargaIndex({
                                         Kirim Otomatis Harian (Menit Acak WIB)
                                     </CardTitle>
                                     <p className="text-[11px] text-neutral-500">
-                                        Otomatis mengirim data dari tabel <strong>Harga Pangan</strong> ke API Bapanas tiap hari pada menit acak (dengan jeda acak 1,5–4 detik/pedagang).
+                                        Otomatis mengirim data dari tabel <strong>Harga Pangan</strong> ke API Bapanas tiap hari pada menit acak (dengan jeda acak 10–30 detik/pedagang).
                                     </p>
                                 </div>
                             </div>

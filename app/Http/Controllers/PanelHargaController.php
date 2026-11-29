@@ -111,7 +111,7 @@ class PanelHargaController extends Controller
             ->map(fn (PanelHargaLog $log) => $this->formatLog($log))
             ->values();
 
-        $today = now()->toDateString();
+        $today = now('Asia/Jakarta')->toDateString();
 
         return Inertia::render('panel-harga/index', [
             'setting' => $settingData,
