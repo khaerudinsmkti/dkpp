@@ -468,7 +468,9 @@ class HargaPanganController extends Controller
             'prices' => $normalizedPrices,
             'last_http_status' => $entry->last_http_status,
             'last_response_message' => $entry->last_response_message,
-            'last_sent_at' => $entry->last_sent_at?->format('d M Y H:i:s'),
+            'last_sent_at' => $entry->last_sent_at
+                ? $entry->last_sent_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i:s').' WIB'
+                : null,
         ];
     }
 }

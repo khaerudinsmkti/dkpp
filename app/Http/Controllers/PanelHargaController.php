@@ -67,7 +67,9 @@ class PanelHargaController extends Controller
             'api_url' => $setting?->api_url ?: PanelHargaSetting::DEFAULT_API_URL,
             'has_token' => (bool) ($setting && $setting->encrypted_token),
             'token_masked' => $setting?->token_masked,
-            'token_expires_at' => $setting?->token_expires_at?->format('d M Y H:i'),
+            'token_expires_at' => $setting?->token_expires_at
+                ? $setting->token_expires_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                : null,
             'token_is_expired' => $setting?->token_expires_at ? $setting->token_expires_at->isPast() : false,
             'token_subject' => $setting?->token_subject,
             'auto_send_enabled' => (bool) ($setting?->auto_send_enabled ?? false),
@@ -90,7 +92,9 @@ class PanelHargaController extends Controller
                 : null,
             'last_auto_sync_summary' => $setting?->last_auto_sync_summary,
             'updated_by_name' => $setting?->updater?->name,
-            'updated_at' => $setting?->updated_at?->format('d M Y H:i'),
+            'updated_at' => $setting?->updated_at
+                ? $setting->updated_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                : null,
         ];
 
         $markets = Market::orderByDesc('is_active')
@@ -111,7 +115,9 @@ class PanelHargaController extends Controller
             ->map(fn (PanelHargaLog $log) => $this->formatLog($log))
             ->values();
 
-        $today = now('Asia/Jakarta')->toDateString();
+        $appTz = (string) config('app.timezone', 'UTC');
+        $todayStart = now('Asia/Jakarta')->startOfDay()->timezone($appTz);
+        $todayEnd = now('Asia/Jakarta')->endOfDay()->timezone($appTz);
 
         return Inertia::render('panel-harga/index', [
             'setting' => $settingData,
@@ -120,7 +126,7 @@ class PanelHargaController extends Controller
             'logs' => $logs,
             'statistics' => [
                 'total_logs' => PanelHargaLog::count(),
-                'today_count' => PanelHargaLog::whereDate('sent_at', $today)->count(),
+                'today_count' => PanelHargaLog::whereBetween('sent_at', [$todayStart, $todayEnd])->count(),
                 'success_count' => PanelHargaLog::where('status', 'success')->count(),
                 'failed_count' => PanelHargaLog::where('status', 'failed')->count(),
             ],
@@ -699,7 +705,9 @@ class PanelHargaController extends Controller
             'response_message' => $log->response_message,
             'payload' => $log->payload,
             'response_body' => $log->response_body,
-            'sent_at' => $log->sent_at?->format('d M Y H:i:s'),
+            'sent_at' => $log->sent_at
+                ? $log->sent_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i:s').' WIB'
+                : null,
         ];
     }
 }

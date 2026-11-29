@@ -18,6 +18,7 @@ import {
     PieChart,
     Receipt,
     Scale,
+    Settings,
     ShieldAlert,
     ShieldCheck,
     Store,
@@ -119,9 +120,9 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                 moduleKey: 'panel_harga',
             },
             {
-                title: 'Panel Harga (Bapanas)',
+                title: 'Pengaturan',
                 href: '/panel-harga',
-                icon: Upload,
+                icon: Settings,
                 moduleKey: 'panel_harga',
             },
             {
