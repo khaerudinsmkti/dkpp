@@ -55,6 +55,24 @@ class HargaPanganController extends Controller
 
         $previousDate = $previousDateRow?->entry_date?->format('Y-m-d');
 
+        $previousAverages = [];
+        if ($previousDate) {
+            $prevEntries = PanelHargaEntry::whereDate('entry_date', $previousDate)->get(['prices']);
+            foreach (PanelHargaController::MASTER_KOMODITAS as $kom) {
+                $sum = 0;
+                $count = 0;
+                foreach ($prevEntries as $pe) {
+                    $pMap = is_array($pe->prices) ? $pe->prices : [];
+                    $val = (int) preg_replace('/[^0-9]/', '', (string) ($pMap[$kom['id']] ?? ''));
+                    if ($val > 0) {
+                        $sum += $val;
+                        $count++;
+                    }
+                }
+                $previousAverages[$kom['id']] = $count > 0 ? (int) round($sum / $count) : null;
+            }
+        }
+
         $setting = PanelHargaSetting::first();
         $tokenStatus = [
             'has_token' => (bool) ($setting && $setting->encrypted_token),
@@ -66,6 +84,7 @@ class HargaPanganController extends Controller
         return Inertia::render('harga-pangan/index', [
             'selectedDate' => $requestedDate,
             'previousDate' => $previousDate,
+            'previousAverages' => $previousAverages,
             'availableDates' => $availableDates,
             'entries' => $entries,
             'masterKomoditas' => PanelHargaController::MASTER_KOMODITAS,
