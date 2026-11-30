@@ -261,6 +261,7 @@ class SuratTugasController extends Controller
                     'tanggal_kembali_formatted' => self::formatIndoDate($st->tanggal_kembali),
                     'lama_hari' => (int) $st->lama_hari,
                     'tujuan' => $st->tujuan,
+                    'awalan_untuk' => $st->awalan_untuk,
                     'nama_tempat' => $st->nama_tempat,
                     'nama_kecamatan' => $st->nama_kecamatan,
                     'alamat_lengkap' => $st->alamat_lengkap,
@@ -319,6 +320,7 @@ class SuratTugasController extends Controller
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_kembali' => ['required', 'date', 'after_or_equal:tanggal_berangkat'],
             'tujuan' => ['required', 'string', 'max:2000'],
+            'awalan_untuk' => ['nullable', 'string', 'max:100'],
             'nama_tempat' => ['nullable', 'string', 'max:255'],
             'nama_kecamatan' => ['nullable', 'string', 'max:150'],
             'alamat_lengkap' => ['nullable', 'string', 'max:2000'],
@@ -366,6 +368,9 @@ class SuratTugasController extends Controller
                 'tanggal_kembali' => $validated['tanggal_kembali'],
                 'lama_hari' => $lamaHari,
                 'tujuan' => trim($validated['tujuan']),
+                'awalan_untuk' => isset($validated['awalan_untuk']) && trim((string) $validated['awalan_untuk']) !== ''
+                    ? trim((string) $validated['awalan_untuk'])
+                    : null,
                 'nama_tempat' => ! empty($validated['nama_tempat']) ? trim($validated['nama_tempat']) : null,
                 'nama_kecamatan' => ! empty($validated['nama_kecamatan']) ? trim($validated['nama_kecamatan']) : null,
                 'alamat_lengkap' => ! empty($validated['alamat_lengkap']) ? trim($validated['alamat_lengkap']) : null,
@@ -427,6 +432,7 @@ class SuratTugasController extends Controller
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_kembali' => ['required', 'date', 'after_or_equal:tanggal_berangkat'],
             'tujuan' => ['required', 'string', 'max:2000'],
+            'awalan_untuk' => ['nullable', 'string', 'max:100'],
             'nama_tempat' => ['nullable', 'string', 'max:255'],
             'nama_kecamatan' => ['nullable', 'string', 'max:150'],
             'alamat_lengkap' => ['nullable', 'string', 'max:2000'],
@@ -482,6 +488,9 @@ class SuratTugasController extends Controller
                 'tanggal_kembali' => $validated['tanggal_kembali'],
                 'lama_hari' => $lamaHari,
                 'tujuan' => trim($validated['tujuan']),
+                'awalan_untuk' => isset($validated['awalan_untuk']) && trim((string) $validated['awalan_untuk']) !== ''
+                    ? trim((string) $validated['awalan_untuk'])
+                    : null,
                 'nama_tempat' => ! empty($validated['nama_tempat']) ? trim($validated['nama_tempat']) : null,
                 'nama_kecamatan' => ! empty($validated['nama_kecamatan']) ? trim($validated['nama_kecamatan']) : null,
                 'alamat_lengkap' => ! empty($validated['alamat_lengkap']) ? trim($validated['alamat_lengkap']) : null,
@@ -559,7 +568,16 @@ class SuratTugasController extends Controller
         }
 
         // Untuk Poin 1
-        if ($isTanpaSurat) {
+        $awalanCustom = trim((string) ($suratTugas->awalan_untuk ?? ''));
+        if ($awalanCustom === '__NONE__') {
+            $untukPoin1 = ucfirst($tujuanClean).'.';
+        } elseif ($awalanCustom !== '') {
+            if (str_starts_with(mb_strtolower($tujuanClean, 'UTF-8'), mb_strtolower($awalanCustom.' ', 'UTF-8'))) {
+                $untukPoin1 = ucfirst($tujuanClean).'.';
+            } else {
+                $untukPoin1 = $awalanCustom.' '.$tujuanClean.'.';
+            }
+        } elseif ($isTanpaSurat) {
             $cleanedTujuan = preg_replace('/^menghadiri\s+/iu', '', $tujuanClean);
             $untukPoin1 = ucfirst(trim((string) $cleanedTujuan)).'.';
         } else {
@@ -568,6 +586,7 @@ class SuratTugasController extends Controller
                 str_starts_with($lowerTujuan, 'menghadiri ') ||
                 str_starts_with($lowerTujuan, 'melaksanakan ') ||
                 str_starts_with($lowerTujuan, 'mengikuti ') ||
+                str_starts_with($lowerTujuan, 'mendampingi ') ||
                 str_starts_with($lowerTujuan, 'melakukan ')
             ) {
                 $untukPoin1 = ucfirst($tujuanClean).'.';

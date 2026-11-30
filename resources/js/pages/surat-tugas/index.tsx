@@ -116,6 +116,7 @@ interface SuratTugasRecord {
     tanggal_kembali_formatted: string;
     lama_hari: number;
     tujuan: string;
+    awalan_untuk: string | null;
     nama_tempat: string | null;
     nama_kecamatan: string | null;
     alamat_lengkap: string | null;
@@ -507,6 +508,7 @@ export default function SuratTugasIndex({
     const [tanggalKembali, setTanggalKembali] = useState(todayStr);
 
     const [tujuan, setTujuan] = useState('');
+    const [awalanUntuk, setAwalanUntuk] = useState('Menghadiri');
     const [namaTempat, setNamaTempat] = useState('');
     const [namaKecamatan, setNamaKecamatan] = useState('');
     const [alamatLengkap, setAlamatLengkap] = useState('');
@@ -552,6 +554,7 @@ export default function SuratTugasIndex({
     const [eTanggalBerangkat, setETanggalBerangkat] = useState('');
     const [eTanggalKembali, setETanggalKembali] = useState('');
     const [eTujuan, setETujuan] = useState('');
+    const [eAwalanUntuk, setEAwalanUntuk] = useState('Menghadiri');
     const [eNamaTempat, setENamaTempat] = useState('');
     const [eNamaKecamatan, setENamaKecamatan] = useState('');
     const [eAlamatLengkap, setEAlamatLengkap] = useState('');
@@ -698,6 +701,7 @@ export default function SuratTugasIndex({
         setTanggalBerangkat(todayStr);
         setTanggalKembali(todayStr);
         setTujuan('');
+        setAwalanUntuk('Menghadiri');
         setNamaTempat('');
         setNamaKecamatan('');
         setAlamatLengkap('');
@@ -807,6 +811,7 @@ export default function SuratTugasIndex({
         formData.append('tanggal_berangkat', tanggalBerangkat);
         formData.append('tanggal_kembali', tanggalKembali);
         formData.append('tujuan', tujuan.trim());
+        formData.append('awalan_untuk', awalanUntuk.trim());
         formData.append('nama_tempat', namaTempat.trim());
         formData.append('nama_kecamatan', namaKecamatan.trim());
         formData.append('alamat_lengkap', alamatLengkap.trim());
@@ -856,6 +861,13 @@ export default function SuratTugasIndex({
         setETanggalBerangkat(item.tanggal_berangkat);
         setETanggalKembali(item.tanggal_kembali);
         setETujuan(item.tujuan);
+        setEAwalanUntuk(
+            item.awalan_untuk !== null && item.awalan_untuk !== undefined
+                ? item.awalan_untuk
+                : item.tanpa_surat
+                  ? '__NONE__'
+                  : 'Menghadiri'
+        );
         setENamaTempat(item.nama_tempat || '');
         setENamaKecamatan(item.nama_kecamatan || '');
         setEAlamatLengkap(item.alamat_lengkap || '');
@@ -918,6 +930,7 @@ export default function SuratTugasIndex({
         formData.append('tanggal_berangkat', eTanggalBerangkat);
         formData.append('tanggal_kembali', eTanggalKembali);
         formData.append('tujuan', eTujuan.trim());
+        formData.append('awalan_untuk', eAwalanUntuk.trim());
         formData.append('nama_tempat', eNamaTempat.trim());
         formData.append('nama_kecamatan', eNamaKecamatan.trim());
         formData.append('alamat_lengkap', eAlamatLengkap.trim());
@@ -1266,6 +1279,56 @@ export default function SuratTugasIndex({
                                         Langkah 2 — Maksud Penugasan & Lokasi Tujuan
                                     </div>
 
+                                    <div className="space-y-2">
+                                        <Label className="text-xs font-bold">
+                                            Kata Awalan &quot;Untuk&quot; (Poin 1)
+                                        </Label>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {[
+                                                'Menghadiri',
+                                                'Mengikuti',
+                                                'Mendampingi',
+                                                'Melaksanakan',
+                                                'Melakukan',
+                                                'Mewakili',
+                                            ].map((preset) => (
+                                                <button
+                                                    key={preset}
+                                                    type="button"
+                                                    onClick={() => setAwalanUntuk(preset)}
+                                                    className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                                        awalanUntuk === preset
+                                                            ? 'border-[#006565] bg-[#006565] text-white'
+                                                            : 'border-neutral-200 bg-white text-neutral-600 hover:border-teal-300 hover:text-[#006565] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
+                                                    }`}
+                                                >
+                                                    {preset}
+                                                </button>
+                                            ))}
+                                            <button
+                                                type="button"
+                                                onClick={() => setAwalanUntuk('__NONE__')}
+                                                className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                                    awalanUntuk === '__NONE__'
+                                                        ? 'border-amber-600 bg-amber-600 text-white'
+                                                        : 'border-neutral-200 bg-white text-neutral-600 hover:border-amber-300 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
+                                                }`}
+                                            >
+                                                Tanpa Awalan
+                                            </button>
+                                            <Input
+                                                value={
+                                                    awalanUntuk === '__NONE__' ? '' : awalanUntuk
+                                                }
+                                                onChange={(e) =>
+                                                    setAwalanUntuk(e.target.value || '__NONE__')
+                                                }
+                                                placeholder="Atau ketik awalan lainnya..."
+                                                className="h-8 w-52 bg-white text-xs dark:bg-neutral-900"
+                                            />
+                                        </div>
+                                    </div>
+
                                     <div className="space-y-1.5">
                                         <Label className="text-xs font-bold">
                                             Maksud / Tujuan Penugasan (Untuk Poin 1) *
@@ -1275,9 +1338,19 @@ export default function SuratTugasIndex({
                                             onChange={(e) => setTujuan(e.target.value)}
                                             rows={2}
                                             className="w-full rounded-md border border-input bg-white px-3 py-2 text-xs shadow-2xs focus-visible:ring-1 focus-visible:ring-[#006565] focus-visible:outline-none dark:bg-neutral-900"
-                                            placeholder="Contoh: Monitoring dan Evaluasi Ketahanan Pangan / Undangan Rapat Koordinasi..."
+                                            placeholder="Contoh: Undangan Bimtek Penyusunan Proyeksi Neraca Pangan..."
                                             required
                                         />
+                                        {tujuan.trim() !== '' && (
+                                            <div className="rounded-md bg-teal-50/80 px-2.5 py-1.5 text-[11px] text-teal-900 dark:bg-teal-950/40 dark:text-teal-200">
+                                                <span className="font-bold">Preview Poin 1:</span>{' '}
+                                                1.{' '}
+                                                {awalanUntuk === '__NONE__' || !awalanUntuk.trim()
+                                                    ? tujuan.trim()
+                                                    : `${awalanUntuk.trim()} ${tujuan.trim()}`}
+                                                .
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -2070,6 +2143,56 @@ export default function SuratTugasIndex({
                                 </div>
                             </div>
 
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold">
+                                    Kata Awalan &quot;Untuk&quot; (Poin 1)
+                                </Label>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {[
+                                        'Menghadiri',
+                                        'Mengikuti',
+                                        'Mendampingi',
+                                        'Melaksanakan',
+                                        'Melakukan',
+                                        'Mewakili',
+                                    ].map((preset) => (
+                                        <button
+                                            key={preset}
+                                            type="button"
+                                            onClick={() => setEAwalanUntuk(preset)}
+                                            className={`rounded-md border px-2 py-1 text-[11px] font-bold transition-colors ${
+                                                eAwalanUntuk === preset
+                                                    ? 'border-[#006565] bg-[#006565] text-white'
+                                                    : 'border-neutral-200 bg-white text-neutral-600 hover:border-teal-300 hover:text-[#006565] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
+                                            }`}
+                                        >
+                                            {preset}
+                                        </button>
+                                    ))}
+                                    <button
+                                        type="button"
+                                        onClick={() => setEAwalanUntuk('__NONE__')}
+                                        className={`rounded-md border px-2 py-1 text-[11px] font-bold transition-colors ${
+                                            eAwalanUntuk === '__NONE__'
+                                                ? 'border-amber-600 bg-amber-600 text-white'
+                                                : 'border-neutral-200 bg-white text-neutral-600 hover:border-amber-300 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
+                                        }`}
+                                    >
+                                        Tanpa Awalan
+                                    </button>
+                                    <Input
+                                        value={
+                                            eAwalanUntuk === '__NONE__' ? '' : eAwalanUntuk
+                                        }
+                                        onChange={(e) =>
+                                            setEAwalanUntuk(e.target.value || '__NONE__')
+                                        }
+                                        placeholder="Atau ketik awalan lainnya..."
+                                        className="h-8 w-48 text-xs"
+                                    />
+                                </div>
+                            </div>
+
                             <div className="space-y-1">
                                 <Label className="text-xs font-bold">Maksud / Tujuan *</Label>
                                 <textarea
@@ -2079,6 +2202,15 @@ export default function SuratTugasIndex({
                                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
                                     required
                                 />
+                                {eTujuan.trim() !== '' && (
+                                    <div className="rounded-md bg-teal-50/80 px-2.5 py-1.5 text-[11px] text-teal-900 dark:bg-teal-950/40 dark:text-teal-200">
+                                        <span className="font-bold">Preview Poin 1:</span> 1.{' '}
+                                        {eAwalanUntuk === '__NONE__' || !eAwalanUntuk.trim()
+                                            ? eTujuan.trim()
+                                            : `${eAwalanUntuk.trim()} ${eTujuan.trim()}`}
+                                        .
+                                    </div>
+                                )}
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

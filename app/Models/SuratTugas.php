@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'tanggal_kembali',
     'lama_hari',
     'tujuan',
+    'awalan_untuk',
     'nama_tempat',
     'nama_kecamatan',
     'alamat_lengkap',
