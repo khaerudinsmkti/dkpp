@@ -84,146 +84,177 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
         title: 'Pemantauan Pangan',
         items: [
             {
-                title: 'IKP',
-                href: '/ikp-scores',
+                title: 'Ketahanan & Kerawanan',
+                href: '#',
                 icon: ShieldCheck,
-                moduleKey: 'ikp',
+                items: [
+                    {
+                        title: 'IKP',
+                        href: '/ikp-scores',
+                        icon: ShieldCheck,
+                        moduleKey: 'ikp',
+                    },
+                    {
+                        title: 'SKPG',
+                        href: '/skpg-admin',
+                        icon: MapPin,
+                        moduleKey: 'skpg',
+                    },
+                    {
+                        title: 'FSVA',
+                        href: '/fsva-admin',
+                        icon: Compass,
+                        moduleKey: 'fsva',
+                    },
+                    {
+                        title: 'CPPD',
+                        href: cppdIndex(),
+                        icon: Package,
+                        moduleKey: 'cppd',
+                    },
+                ],
             },
             {
-                title: 'SKPG',
-                href: '/skpg-admin',
-                icon: MapPin,
-                moduleKey: 'skpg',
-            },
-            {
-                title: 'FSVA',
-                href: '/fsva-admin',
-                icon: Compass,
-                moduleKey: 'fsva',
-            },
-            {
-                title: 'CPPD',
-                href: cppdIndex(),
-                icon: Package,
-                moduleKey: 'cppd',
-            },
-            {
-                title: 'Harga Konsumen',
-                href: consumerPricesIndex(),
+                title: 'Harga & Panel Pangan',
+                href: '#',
                 icon: TrendingUp,
-                moduleKey: 'consumer_prices',
+                items: [
+                    {
+                        title: 'Harga Konsumen',
+                        href: consumerPricesIndex(),
+                        icon: TrendingUp,
+                        moduleKey: 'consumer_prices',
+                    },
+                    {
+                        title: 'Harga Produsen',
+                        href: producerPricesIndex(),
+                        icon: Wheat,
+                        moduleKey: 'producer_prices',
+                    },
+                    {
+                        title: 'Harga Pangan',
+                        href: '/harga-pangan',
+                        icon: Table2,
+                        moduleKey: 'panel_harga',
+                    },
+                    {
+                        title: 'Pengaturan Panel',
+                        href: '/panel-harga',
+                        icon: Settings,
+                        moduleKey: 'panel_harga',
+                    },
+                    {
+                        title: 'Kelola HET Konsumen',
+                        href: hetsIndex(),
+                        icon: Scale,
+                        moduleKey: 'hets_haps',
+                    },
+                    {
+                        title: 'Kelola HAP Produsen',
+                        href: producerHapsIndex(),
+                        icon: Scale,
+                        moduleKey: 'hets_haps',
+                    },
+                ],
             },
             {
-                title: 'Harga Pangan',
-                href: '/harga-pangan',
-                icon: Table2,
-                moduleKey: 'panel_harga',
-            },
-            {
-                title: 'Pengaturan',
-                href: '/panel-harga',
-                icon: Settings,
-                moduleKey: 'panel_harga',
-            },
-            {
-                title: 'Harga Produsen',
-                href: producerPricesIndex(),
-                icon: Wheat,
-                moduleKey: 'producer_prices',
-            },
-            {
-                title: 'Neraca Pangan',
-                href: foodBalancesIndex(),
-                icon: Layers,
-                moduleKey: 'food_balances',
-            },
-            {
-                title: 'Skor PPH',
-                href: pphScoresIndex(),
+                title: 'Neraca & PPH',
+                href: '#',
                 icon: PieChart,
-                moduleKey: 'pph_scores',
+                items: [
+                    {
+                        title: 'Neraca Pangan',
+                        href: foodBalancesIndex(),
+                        icon: Layers,
+                        moduleKey: 'food_balances',
+                    },
+                    {
+                        title: 'Skor PPH',
+                        href: pphScoresIndex(),
+                        icon: PieChart,
+                        moduleKey: 'pph_scores',
+                    },
+                    {
+                        title: 'Detail Skor PPH',
+                        href: pphScoreDetailsIndex(),
+                        icon: FileSpreadsheet,
+                        moduleKey: 'pph_scores',
+                    },
+                ],
             },
             {
-                title: 'Detail Skor PPH',
-                href: pphScoreDetailsIndex(),
-                icon: FileSpreadsheet,
-                moduleKey: 'pph_scores',
-            },
-            {
-                title: 'Kelola HET Konsumen',
-                href: hetsIndex(),
-                icon: Scale,
-                moduleKey: 'hets_haps',
-            },
-            {
-                title: 'Kelola HAP Produsen',
-                href: producerHapsIndex(),
-                icon: Scale,
-                moduleKey: 'hets_haps',
-            },
-        ],
-    },
-    {
-        title: 'Data Master',
-        items: [
-            {
-                title: 'Komoditas Konsumen',
-                href: commoditiesIndex(),
-                icon: Wheat,
-                moduleKey: 'commodities',
-            },
-            {
-                title: 'Komoditas Produsen',
-                href: producerCommoditiesIndex(),
-                icon: Wheat,
-                moduleKey: 'commodities',
-            },
-            {
-                title: 'Komoditas Neraca',
-                href: foodBalanceCommoditiesIndex(),
-                icon: Wheat,
-                moduleKey: 'commodities',
-            },
-            {
-                title: 'Kelompok Pangan PPH',
-                href: pphFoodGroupsIndex(),
-                icon: Apple,
-                moduleKey: 'pph_food_groups',
-            },
-            {
-                title: 'Kelola Pasar',
-                href: marketsIndex(),
+                title: 'Data Master Pangan',
+                href: '#',
                 icon: Store,
-                moduleKey: 'markets',
+                items: [
+                    {
+                        title: 'Komoditas Konsumen',
+                        href: commoditiesIndex(),
+                        icon: Wheat,
+                        moduleKey: 'commodities',
+                    },
+                    {
+                        title: 'Komoditas Produsen',
+                        href: producerCommoditiesIndex(),
+                        icon: Wheat,
+                        moduleKey: 'commodities',
+                    },
+                    {
+                        title: 'Komoditas Neraca',
+                        href: foodBalanceCommoditiesIndex(),
+                        icon: Wheat,
+                        moduleKey: 'commodities',
+                    },
+                    {
+                        title: 'Kelompok Pangan PPH',
+                        href: pphFoodGroupsIndex(),
+                        icon: Apple,
+                        moduleKey: 'pph_food_groups',
+                    },
+                    {
+                        title: 'Kelola Pasar',
+                        href: marketsIndex(),
+                        icon: Store,
+                        moduleKey: 'markets',
+                    },
+                ],
             },
         ],
     },
     {
-        title: 'SPPD & Perjalanan Dinas',
+        title: 'Keuangan & Perjalanan Dinas',
         items: [
             {
-                title: 'Surat Tugas',
-                href: '/surat-tugas',
-                icon: FileText,
-                moduleKey: 'sppd_dalam_kota',
-            },
-            {
-                title: 'SPPD Dalam Kota',
-                href: '/sppd-dalam-kota',
+                title: 'SPPD & Surat Tugas',
+                href: '#',
                 icon: Briefcase,
                 moduleKey: 'sppd_dalam_kota',
-            },
-            {
-                title: 'SPPD Luar Kota',
-                href: '/sppd-luar-kota',
-                icon: Compass,
-                moduleKey: 'sppd_dalam_kota',
-            },
-            {
-                title: 'Nota Pencairan Dana (NPD)',
-                href: '/npd',
-                icon: Receipt,
-                moduleKey: 'sppd_dalam_kota',
+                items: [
+                    {
+                        title: 'Surat Tugas',
+                        href: '/surat-tugas',
+                        icon: FileText,
+                        moduleKey: 'sppd_dalam_kota',
+                    },
+                    {
+                        title: 'SPPD Dalam Kota',
+                        href: '/sppd-dalam-kota',
+                        icon: Briefcase,
+                        moduleKey: 'sppd_dalam_kota',
+                    },
+                    {
+                        title: 'SPPD Luar Kota',
+                        href: '/sppd-luar-kota',
+                        icon: Compass,
+                        moduleKey: 'sppd_dalam_kota',
+                    },
+                    {
+                        title: 'Nota Pencairan Dana (NPD)',
+                        href: '/npd',
+                        icon: Receipt,
+                        moduleKey: 'sppd_dalam_kota',
+                    },
+                ],
             },
             {
                 title: 'Anggaran Murni',
@@ -463,7 +494,13 @@ export function AppSidebar() {
                         }
                         return Boolean(perms[item.moduleKey]?.view);
                     })
-                    .map(resolveSppdActive),
+                    .map(resolveSppdActive)
+                    .filter((item) => {
+                        if (Array.isArray(item.items)) {
+                            return item.items.length > 0;
+                        }
+                        return true;
+                    }),
             }))
             .filter((group) => group.items.length > 0);
     }, [user, currentUrlStr]);
