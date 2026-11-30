@@ -1068,7 +1068,7 @@ export default function HargaPanganIndex({
                                 <table className="w-max border-collapse text-left text-xs">
                                     <thead className="sticky top-0 z-20">
                                         <tr className="border-b border-teal-200 bg-[#006565] text-[11px] font-bold text-white">
-                                            <th className="sticky left-0 z-30 w-10 border-r border-teal-700 bg-[#006565] px-2 py-2.5 text-center">
+                                            <th className="w-10 border-r border-teal-700 bg-[#006565] px-2 py-2.5 text-center md:sticky md:left-0 md:z-30">
                                                 <Checkbox
                                                     checked={allVisibleSelected}
                                                     disabled={isSending}
@@ -1098,10 +1098,10 @@ export default function HargaPanganIndex({
                                                     className="border-white data-[state=checked]:bg-white data-[state=checked]:text-[#006565]"
                                                 />
                                             </th>
-                                            <th className="sticky left-10 z-30 w-24 border-r border-teal-700 bg-[#006565] px-2 py-2.5 text-center">
+                                            <th className="w-24 border-r border-teal-700 bg-[#006565] px-2 py-2.5 text-center md:sticky md:left-10 md:z-30">
                                                 STATUS_KIRIM
                                             </th>
-                                            <th className="sticky left-[136px] z-30 min-w-[190px] border-r border-teal-700 bg-[#006565] px-2.5 py-2.5 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.25)]">
+                                            <th className="sticky left-0 z-30 min-w-[130px] max-w-[145px] border-r border-teal-700 bg-[#006565] px-2.5 py-2.5 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.25)] md:left-[136px] md:min-w-[190px] md:max-w-none">
                                                 Nama Usaha
                                             </th>
                                             <th className="min-w-[155px] border-r border-teal-700 px-2.5 py-2.5">
@@ -1141,8 +1141,8 @@ export default function HargaPanganIndex({
                                                 key={row.uid}
                                                 className="group bg-white hover:bg-teal-50/40 dark:bg-neutral-950 dark:hover:bg-neutral-900"
                                             >
-                                                {/* Sticky Checkbox */}
-                                                <td className="sticky left-0 z-10 border-r border-neutral-200 bg-white px-2 py-1.5 text-center group-hover:bg-teal-50/40 dark:border-neutral-800 dark:bg-neutral-950">
+                                                {/* Sticky Checkbox (desktop only) */}
+                                                <td className="border-r border-neutral-200 bg-white px-2 py-1.5 text-center group-hover:bg-teal-50/40 md:sticky md:left-0 md:z-10 dark:border-neutral-800 dark:bg-neutral-950">
                                                     <Checkbox
                                                         checked={row.selected}
                                                         disabled={isSending}
@@ -1167,9 +1167,9 @@ export default function HargaPanganIndex({
                                                     />
                                                 </td>
 
-                                                {/* Sticky STATUS_KIRIM */}
+                                                {/* Sticky STATUS_KIRIM (desktop only) */}
                                                 <td
-                                                    className="sticky left-10 z-10 border-r border-neutral-200 bg-white px-2 py-1.5 text-center group-hover:bg-teal-50/40 dark:border-neutral-800 dark:bg-neutral-950"
+                                                    className="border-r border-neutral-200 bg-white px-2 py-1.5 text-center group-hover:bg-teal-50/40 md:sticky md:left-10 md:z-10 dark:border-neutral-800 dark:bg-neutral-950"
                                                     title={
                                                         row.last_response_message ||
                                                         ''
@@ -1201,8 +1201,8 @@ export default function HargaPanganIndex({
                                                     )}
                                                 </td>
 
-                                                {/* Sticky Nama Usaha */}
-                                                <td className="sticky left-[136px] z-10 border-r border-neutral-200 bg-white p-1 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)] group-hover:bg-teal-50/40 dark:border-neutral-800 dark:bg-neutral-950">
+                                                {/* Sticky Nama Usaha (tetap statis di mobile & desktop) */}
+                                                <td className="sticky left-0 z-10 min-w-[130px] max-w-[145px] border-r border-neutral-200 bg-white p-1 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)] group-hover:bg-teal-50/40 md:left-[136px] md:min-w-[190px] md:max-w-none dark:border-neutral-800 dark:bg-neutral-950">
                                                     <input
                                                         type="text"
                                                         value={row.nama_usaha}
