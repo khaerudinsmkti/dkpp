@@ -12,6 +12,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'sub_kegiatan_id',
     'dpa_id',
     'nomor_spt',
+    'tanpa_surat',
+    'pengirim_surat',
+    'nomor_surat',
+    'tanggal_surat',
+    'perihal_surat',
     'tanggal_spt',
     'tanggal_berangkat',
     'tujuan',
@@ -32,6 +37,8 @@ class SppdDalamKota extends Model
     protected function casts(): array
     {
         return [
+            'tanpa_surat' => 'boolean',
+            'tanggal_surat' => 'date:Y-m-d',
             'tanggal_spt' => 'date:Y-m-d',
             'tanggal_berangkat' => 'date:Y-m-d',
             'total_uang_saku' => 'float',

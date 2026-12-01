@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'pengirim_surat',
     'nomor_surat',
     'tanggal_surat',
+    'perihal_surat',
     'tanggal_spt',
     'tanggal_berangkat',
     'tanggal_kembali',

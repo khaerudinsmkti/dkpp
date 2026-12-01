@@ -37,6 +37,12 @@ class FortifyServiceProvider extends ServiceProvider
                         : redirect()->to('/sppd-dalam-kota');
                 }
 
+                if ($user && $user->isPanelHargaRole()) {
+                    return $request->wantsJson()
+                        ? response()->json(['two_factor' => false])
+                        : redirect()->to('/harga-pangan');
+                }
+
                 return $request->wantsJson()
                     ? response()->json(['two_factor' => false])
                     : redirect()->intended(Fortify::redirects('login'));

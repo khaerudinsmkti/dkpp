@@ -253,6 +253,7 @@ class SuratTugasController extends Controller
                     'nomor_surat' => $st->nomor_surat,
                     'tanggal_surat' => $st->tanggal_surat ? Carbon::parse($st->tanggal_surat)->format('Y-m-d') : null,
                     'tanggal_surat_formatted' => $st->tanggal_surat ? self::formatIndoDate($st->tanggal_surat) : '-',
+                    'perihal_surat' => $st->perihal_surat,
                     'tanggal_spt' => Carbon::parse($st->tanggal_spt)->format('Y-m-d'),
                     'tanggal_spt_formatted' => self::formatIndoDate($st->tanggal_spt),
                     'tanggal_berangkat' => Carbon::parse($st->tanggal_berangkat)->format('Y-m-d'),
@@ -307,6 +308,7 @@ class SuratTugasController extends Controller
                 'pengirim_surat' => $pengirimInput !== '' ? $pengirimInput : self::DEFAULT_DASAR_TANPA_SURAT,
                 'nomor_surat' => null,
                 'tanggal_surat' => null,
+                'perihal_surat' => null,
             ]);
         }
 
@@ -316,6 +318,7 @@ class SuratTugasController extends Controller
             'pengirim_surat' => ['required', 'string', 'max:2000'],
             'nomor_surat' => ['nullable', 'string', 'max:150'],
             'tanggal_surat' => [$tanpaSurat ? 'nullable' : 'required', 'nullable', 'date'],
+            'perihal_surat' => ['nullable', 'string', 'max:2000'],
             'tanggal_spt' => ['required', 'date'],
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_kembali' => ['required', 'date', 'after_or_equal:tanggal_berangkat'],
@@ -363,6 +366,7 @@ class SuratTugasController extends Controller
                 'pengirim_surat' => trim($validated['pengirim_surat']),
                 'nomor_surat' => ! empty($validated['nomor_surat']) ? trim($validated['nomor_surat']) : null,
                 'tanggal_surat' => $validated['tanggal_surat'] ?? null,
+                'perihal_surat' => ! empty($validated['perihal_surat']) ? trim($validated['perihal_surat']) : null,
                 'tanggal_spt' => $validated['tanggal_spt'],
                 'tanggal_berangkat' => $validated['tanggal_berangkat'],
                 'tanggal_kembali' => $validated['tanggal_kembali'],
@@ -419,6 +423,7 @@ class SuratTugasController extends Controller
                 'pengirim_surat' => $pengirimInput !== '' ? $pengirimInput : self::DEFAULT_DASAR_TANPA_SURAT,
                 'nomor_surat' => null,
                 'tanggal_surat' => null,
+                'perihal_surat' => null,
             ]);
         }
 
@@ -428,6 +433,7 @@ class SuratTugasController extends Controller
             'pengirim_surat' => ['required', 'string', 'max:2000'],
             'nomor_surat' => ['nullable', 'string', 'max:150'],
             'tanggal_surat' => [$tanpaSurat ? 'nullable' : 'required', 'nullable', 'date'],
+            'perihal_surat' => ['nullable', 'string', 'max:2000'],
             'tanggal_spt' => ['required', 'date'],
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_kembali' => ['required', 'date', 'after_or_equal:tanggal_berangkat'],
@@ -483,6 +489,7 @@ class SuratTugasController extends Controller
                 'pengirim_surat' => trim($validated['pengirim_surat']),
                 'nomor_surat' => ! empty($validated['nomor_surat']) ? trim($validated['nomor_surat']) : null,
                 'tanggal_surat' => $validated['tanggal_surat'] ?? null,
+                'perihal_surat' => ! empty($validated['perihal_surat']) ? trim($validated['perihal_surat']) : null,
                 'tanggal_spt' => $validated['tanggal_spt'],
                 'tanggal_berangkat' => $validated['tanggal_berangkat'],
                 'tanggal_kembali' => $validated['tanggal_kembali'],
@@ -552,6 +559,7 @@ class SuratTugasController extends Controller
         $pengirim = trim((string) $suratTugas->pengirim_surat);
         $tglSuratIndo = $suratTugas->tanggal_surat ? self::formatIndoDate($suratTugas->tanggal_surat) : '-';
         $nomorSurat = trim((string) ($suratTugas->nomor_surat ?? ''));
+        $perihalClean = rtrim(trim((string) ($suratTugas->perihal_surat ?? '')), '.');
         $tujuanClean = rtrim(trim((string) $suratTugas->tujuan), '.');
         $isTanpaSurat = (bool) $suratTugas->tanpa_surat;
 
@@ -563,7 +571,12 @@ class SuratTugasController extends Controller
             if ($nomorSurat !== '') {
                 $dasarText .= " nomor: {$nomorSurat}";
             }
-            $dasarText .= ", perihal: {$tujuanClean}.";
+            $perihalText = $perihalClean !== '' ? $perihalClean : $tujuanClean;
+            if ($perihalText !== '') {
+                $dasarText .= ", perihal: {$perihalText}.";
+            } else {
+                $dasarText .= '.';
+            }
             $dasarItems = [];
         }
 

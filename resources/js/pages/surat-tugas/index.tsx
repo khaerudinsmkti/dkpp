@@ -108,6 +108,7 @@ interface SuratTugasRecord {
     nomor_surat: string | null;
     tanggal_surat: string | null;
     tanggal_surat_formatted: string;
+    perihal_surat: string | null;
     tanggal_spt: string;
     tanggal_spt_formatted: string;
     tanggal_berangkat: string;
@@ -503,6 +504,7 @@ export default function SuratTugasIndex({
     const [pengirimSurat, setPengirimSurat] = useState('');
     const [nomorSurat, setNomorSurat] = useState('');
     const [tanggalSurat, setTanggalSurat] = useState(todayStr);
+    const [perihalSurat, setPerihalSurat] = useState('');
     const [tanggalSpt, setTanggalSpt] = useState(todayStr);
     const [tanggalBerangkat, setTanggalBerangkat] = useState(todayStr);
     const [tanggalKembali, setTanggalKembali] = useState(todayStr);
@@ -550,6 +552,7 @@ export default function SuratTugasIndex({
     const [ePengirimSurat, setEPengirimSurat] = useState('');
     const [eNomorSurat, setENomorSurat] = useState('');
     const [eTanggalSurat, setETanggalSurat] = useState('');
+    const [ePerihalSurat, setEPerihalSurat] = useState('');
     const [eTanggalSpt, setETanggalSpt] = useState('');
     const [eTanggalBerangkat, setETanggalBerangkat] = useState('');
     const [eTanggalKembali, setETanggalKembali] = useState('');
@@ -697,6 +700,7 @@ export default function SuratTugasIndex({
         setPengirimSurat('');
         setNomorSurat('');
         setTanggalSurat(todayStr);
+        setPerihalSurat('');
         setTanggalSpt(todayStr);
         setTanggalBerangkat(todayStr);
         setTanggalKembali(todayStr);
@@ -807,6 +811,7 @@ export default function SuratTugasIndex({
         if (!tanpaSurat && tanggalSurat) {
             formData.append('tanggal_surat', tanggalSurat);
         }
+        formData.append('perihal_surat', tanpaSurat ? '' : perihalSurat.trim());
         formData.append('tanggal_spt', tanggalSpt);
         formData.append('tanggal_berangkat', tanggalBerangkat);
         formData.append('tanggal_kembali', tanggalKembali);
@@ -857,6 +862,7 @@ export default function SuratTugasIndex({
         setEPengirimSurat(item.pengirim_surat);
         setENomorSurat(item.nomor_surat || '');
         setETanggalSurat(item.tanggal_surat || todayStr);
+        setEPerihalSurat(item.perihal_surat || '');
         setETanggalSpt(item.tanggal_spt);
         setETanggalBerangkat(item.tanggal_berangkat);
         setETanggalKembali(item.tanggal_kembali);
@@ -926,6 +932,7 @@ export default function SuratTugasIndex({
         if (!eTanpaSurat && eTanggalSurat) {
             formData.append('tanggal_surat', eTanggalSurat);
         }
+        formData.append('perihal_surat', eTanpaSurat ? '' : ePerihalSurat.trim());
         formData.append('tanggal_spt', eTanggalSpt);
         formData.append('tanggal_berangkat', eTanggalBerangkat);
         formData.append('tanggal_kembali', eTanggalKembali);
@@ -1187,30 +1194,47 @@ export default function SuratTugasIndex({
                                     </div>
 
                                     {!tanpaSurat && (
-                                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-bold">
-                                                    Nomor Surat Masuk
-                                                </Label>
-                                                <Input
-                                                    value={nomorSurat}
-                                                    onChange={(e) => setNomorSurat(e.target.value)}
-                                                    placeholder="Contoh: 005/1234/DKPP"
-                                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
-                                                />
+                                        <div className="space-y-4">
+                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                                <div className="space-y-1.5">
+                                                    <Label className="text-xs font-bold">
+                                                        Nomor Surat Masuk
+                                                    </Label>
+                                                    <Input
+                                                        value={nomorSurat}
+                                                        onChange={(e) =>
+                                                            setNomorSurat(e.target.value)
+                                                        }
+                                                        placeholder="Contoh: 005/1234/DKPP"
+                                                        className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <Label className="text-xs font-bold">
+                                                        Tanggal Surat Masuk *
+                                                    </Label>
+                                                    <Input
+                                                        type="date"
+                                                        value={tanggalSurat}
+                                                        onChange={(e) =>
+                                                            setTanggalSurat(e.target.value)
+                                                        }
+                                                        className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                        required={!tanpaSurat}
+                                                    />
+                                                </div>
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="text-xs font-bold">
-                                                    Tanggal Surat Masuk *
+                                                    Perihal Surat Masuk (Bagian Dasar Surat)
                                                 </Label>
                                                 <Input
-                                                    type="date"
-                                                    value={tanggalSurat}
+                                                    value={perihalSurat}
                                                     onChange={(e) =>
-                                                        setTanggalSurat(e.target.value)
+                                                        setPerihalSurat(e.target.value)
                                                     }
+                                                    placeholder="Contoh: Undangan Rapat Koordinasi / Bimtek Ketahanan Pangan..."
                                                     className="h-9 bg-white text-xs dark:bg-neutral-900"
-                                                    required={!tanpaSurat}
                                                 />
                                             </div>
                                         </div>
@@ -2087,23 +2111,38 @@ export default function SuratTugasIndex({
                             </div>
 
                             {!eTanpaSurat && (
-                                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                    <div className="space-y-1">
-                                        <Label className="text-xs font-bold">Nomor Surat</Label>
-                                        <Input
-                                            value={eNomorSurat}
-                                            onChange={(e) => setENomorSurat(e.target.value)}
-                                            className="h-9 text-xs"
-                                        />
+                                <div className="space-y-3">
+                                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-bold">Nomor Surat</Label>
+                                            <Input
+                                                value={eNomorSurat}
+                                                onChange={(e) => setENomorSurat(e.target.value)}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-bold">
+                                                Tanggal Surat *
+                                            </Label>
+                                            <Input
+                                                type="date"
+                                                value={eTanggalSurat}
+                                                onChange={(e) => setETanggalSurat(e.target.value)}
+                                                className="h-9 text-xs"
+                                                required={!eTanpaSurat}
+                                            />
+                                        </div>
                                     </div>
                                     <div className="space-y-1">
-                                        <Label className="text-xs font-bold">Tanggal Surat *</Label>
+                                        <Label className="text-xs font-bold">
+                                            Perihal Surat Masuk (Bagian Dasar Surat)
+                                        </Label>
                                         <Input
-                                            type="date"
-                                            value={eTanggalSurat}
-                                            onChange={(e) => setETanggalSurat(e.target.value)}
+                                            value={ePerihalSurat}
+                                            onChange={(e) => setEPerihalSurat(e.target.value)}
+                                            placeholder="Contoh: Undangan Rapat Koordinasi / Bimtek..."
                                             className="h-9 text-xs"
-                                            required={!eTanpaSurat}
                                         />
                                     </div>
                                 </div>

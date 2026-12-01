@@ -117,6 +117,7 @@ interface SppdLuarKotaChildItem {
     nomor_surat: string | null;
     tanggal_surat: string;
     tanggal_surat_formatted: string;
+    perihal_surat?: string | null;
     tanggal_spt: string;
     tanggal_spt_formatted: string;
     tanggal_berangkat: string;
@@ -294,6 +295,7 @@ export default function SppdLuarKotaIndex({
     const [pengirimSurat, setPengirimSurat] = useState('');
     const [nomorSurat, setNomorSurat] = useState('');
     const [tanggalSurat, setTanggalSurat] = useState(todayStr);
+    const [perihalSurat, setPerihalSurat] = useState('');
     const [tanggalSpt, setTanggalSpt] = useState(todayStr);
     const [tanggalBerangkat, setTanggalBerangkat] = useState(todayStr);
     const [tanggalKembali, setTanggalKembali] = useState(todayStr);
@@ -353,6 +355,7 @@ export default function SppdLuarKotaIndex({
     const [ePengirim, setEPengirim] = useState('');
     const [eNomorSurat, setENomorSurat] = useState('');
     const [eTanggalSurat, setETanggalSurat] = useState('');
+    const [ePerihalSurat, setEPerihalSurat] = useState('');
     const [eTanggalSpt, setETanggalSpt] = useState('');
     const [eTanggalBerangkat, setETanggalBerangkat] = useState('');
     const [eTanggalKembali, setETanggalKembali] = useState('');
@@ -675,6 +678,7 @@ export default function SppdLuarKotaIndex({
         if (checked) {
             setPengirimSurat(DEFAULT_DASAR_TANPA_SURAT);
             setNomorSurat('');
+            setPerihalSurat('');
         } else if (pengirimSurat.trim() === DEFAULT_DASAR_TANPA_SURAT) {
             setPengirimSurat('');
         }
@@ -685,6 +689,7 @@ export default function SppdLuarKotaIndex({
         if (checked) {
             setEPengirim(DEFAULT_DASAR_TANPA_SURAT);
             setENomorSurat('');
+            setEPerihalSurat('');
         } else if (ePengirim.trim() === DEFAULT_DASAR_TANPA_SURAT) {
             setEPengirim('');
         }
@@ -699,6 +704,7 @@ export default function SppdLuarKotaIndex({
         setPengirimSurat('');
         setNomorSurat('');
         setTanggalSurat(todayStr);
+        setPerihalSurat('');
         setTanggalSpt(todayStr);
         setTanggalBerangkat(todayStr);
         setTanggalKembali(todayStr);
@@ -739,6 +745,7 @@ export default function SppdLuarKotaIndex({
                 tanggal_surat: tanpaSurat
                     ? tanggalSpt || todayStr
                     : tanggalSurat,
+                perihal_surat: tanpaSurat ? null : perihalSurat.trim() || null,
                 tanggal_spt: tanggalSpt,
                 tanggal_berangkat: tanggalBerangkat,
                 tanggal_kembali: tanggalKembali,
@@ -788,6 +795,7 @@ export default function SppdLuarKotaIndex({
         setPengirimSurat('');
         setNomorSurat('');
         setTanggalSurat(todayStr);
+        setPerihalSurat('');
         setTanggalSpt(todayStr);
         setTanggalBerangkat(todayStr);
         setTanggalKembali(todayStr);
@@ -823,6 +831,7 @@ export default function SppdLuarKotaIndex({
         setEPengirim(item.pengirim_surat);
         setENomorSurat(isNoLetter ? '' : item.nomor_surat || '');
         setETanggalSurat(item.tanggal_surat);
+        setEPerihalSurat(isNoLetter ? '' : item.perihal_surat || '');
         setETanggalSpt(item.tanggal_spt || item.tanggal_berangkat);
         setETanggalBerangkat(item.tanggal_berangkat);
         setETanggalKembali(item.tanggal_kembali);
@@ -869,6 +878,9 @@ export default function SppdLuarKotaIndex({
                 tanggal_surat: eTanpaSurat
                     ? eTanggalSpt || todayStr
                     : eTanggalSurat,
+                perihal_surat: eTanpaSurat
+                    ? null
+                    : ePerihalSurat.trim() || null,
                 tanggal_spt: eTanggalSpt,
                 tanggal_berangkat: eTanggalBerangkat,
                 tanggal_kembali: eTanggalKembali,
@@ -1409,6 +1421,27 @@ export default function SppdLuarKotaIndex({
                                             />
                                         </div>
 
+                                        <div className="min-w-0 space-y-1.5 md:col-span-12">
+                                            <Label className="text-xs font-bold">
+                                                Perihal Surat (Bagian Dasar Surat)
+                                            </Label>
+                                            <Input
+                                                value={perihalSurat}
+                                                onChange={(e) =>
+                                                    setPerihalSurat(
+                                                        e.target.value
+                                                    )
+                                                }
+                                                disabled={tanpaSurat}
+                                                placeholder={
+                                                    tanpaSurat
+                                                        ? '- (Tanpa Surat)'
+                                                        : 'Contoh: Undangan Rapat Koordinasi Stabilisasi Pasokan dan Harga Pangan (tampil di bagian Dasar PDF SPT)'
+                                                }
+                                                className="h-10 bg-white text-xs disabled:bg-neutral-100 disabled:text-neutral-400 dark:bg-neutral-900"
+                                            />
+                                        </div>
+
                                         <div className="min-w-0 space-y-1.5 md:col-span-3">
                                             <Label className="text-xs font-bold">
                                                 Tanggal Surat {!tanpaSurat && '*'}
@@ -1545,7 +1578,7 @@ export default function SppdLuarKotaIndex({
 
                                         <div className="min-w-0 space-y-1.5 md:col-span-12">
                                             <Label className="text-xs font-bold">
-                                                Perihal *
+                                                Perihal / Maksud Perjalanan (Bagian &ldquo;Untuk&rdquo; PDF SPT) *
                                             </Label>
                                             <textarea
                                                 value={perihal}
@@ -2855,6 +2888,25 @@ export default function SppdLuarKotaIndex({
                                 </div>
                             </div>
 
+                            <div className="space-y-1">
+                                <Label className="text-xs">
+                                    Perihal Surat (Bagian Dasar Surat)
+                                </Label>
+                                <Input
+                                    value={ePerihalSurat}
+                                    onChange={(e) =>
+                                        setEPerihalSurat(e.target.value)
+                                    }
+                                    disabled={eTanpaSurat}
+                                    placeholder={
+                                        eTanpaSurat
+                                            ? '- (Tanpa Surat)'
+                                            : 'Perihal surat masuk untuk bagian Dasar pada PDF SPT'
+                                    }
+                                    className="h-9 text-xs disabled:bg-neutral-100"
+                                />
+                            </div>
+
                             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 <div className="space-y-1">
                                     <Label className="text-xs">
@@ -2958,7 +3010,9 @@ export default function SppdLuarKotaIndex({
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-xs">Perihal *</Label>
+                                <Label className="text-xs">
+                                    Perihal / Maksud Perjalanan (Bagian &ldquo;Untuk&rdquo; PDF SPT) *
+                                </Label>
                                 <textarea
                                     value={ePerihal}
                                     onChange={(e) =>

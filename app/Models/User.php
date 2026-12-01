@@ -126,7 +126,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         }
 
         if ($this->isPanelHargaRole()) {
-            return '/panel-harga';
+            return '/harga-pangan';
         }
 
         return '/dashboard';

@@ -227,6 +227,7 @@ class SppdLuarKotaController extends Controller
                     'nomor_surat' => $sppd->nomor_surat,
                     'tanggal_surat' => Carbon::parse($sppd->tanggal_surat)->format('Y-m-d'),
                     'tanggal_surat_formatted' => self::formatIndoDate($sppd->tanggal_surat),
+                    'perihal_surat' => $sppd->perihal_surat,
                     'tanggal_spt' => $sppd->tanggal_spt
                         ? Carbon::parse($sppd->tanggal_spt)->format('Y-m-d')
                         : Carbon::parse($sppd->tanggal_berangkat)->format('Y-m-d'),
@@ -322,6 +323,7 @@ class SppdLuarKotaController extends Controller
                 'pengirim_surat' => $pengirimInput !== '' ? $pengirimInput : self::DEFAULT_DASAR_TANPA_SURAT,
                 'nomor_surat' => null,
                 'tanggal_surat' => $request->input('tanggal_surat') ?: $request->input('tanggal_spt') ?: now()->format('Y-m-d'),
+                'perihal_surat' => null,
             ]);
         }
 
@@ -332,6 +334,7 @@ class SppdLuarKotaController extends Controller
             'pengirim_surat' => ['required', 'string', 'max:500'],
             'nomor_surat' => ['nullable', 'string', 'max:150'],
             'tanggal_surat' => ['required', 'date'],
+            'perihal_surat' => ['nullable', 'string', 'max:2000'],
             'tanggal_spt' => ['required', 'date'],
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_kembali' => ['required', 'date', 'after_or_equal:tanggal_berangkat'],
@@ -363,7 +366,7 @@ class SppdLuarKotaController extends Controller
         $lamaHari = max(1, (int) Carbon::parse($validated['tanggal_berangkat'])->diffInDays(Carbon::parse($validated['tanggal_kembali'])) + 1);
         $allPegawai = SppdPegawai::all()->keyBy('id');
 
-        DB::transaction(function () use ($validated, $batchCode, $lamaHari, $allPegawai): void {
+        DB::transaction(function () use ($validated, $batchCode, $lamaHari, $allPegawai, $tanpaSurat): void {
             $sppd = SppdLuarKota::create([
                 'batch_code' => $batchCode,
                 'sub_kegiatan_id' => (int) $validated['sub_kegiatan_id'],
@@ -371,6 +374,7 @@ class SppdLuarKotaController extends Controller
                 'pengirim_surat' => trim($validated['pengirim_surat']),
                 'nomor_surat' => ! empty($validated['nomor_surat']) ? trim($validated['nomor_surat']) : null,
                 'tanggal_surat' => $validated['tanggal_surat'],
+                'perihal_surat' => ! $tanpaSurat && ! empty($validated['perihal_surat']) ? trim($validated['perihal_surat']) : null,
                 'tanggal_spt' => $validated['tanggal_spt'],
                 'tanggal_berangkat' => $validated['tanggal_berangkat'],
                 'tanggal_kembali' => $validated['tanggal_kembali'],
@@ -438,6 +442,7 @@ class SppdLuarKotaController extends Controller
                 'pengirim_surat' => $pengirimInput !== '' ? $pengirimInput : self::DEFAULT_DASAR_TANPA_SURAT,
                 'nomor_surat' => null,
                 'tanggal_surat' => $request->input('tanggal_surat') ?: $request->input('tanggal_spt') ?: now()->format('Y-m-d'),
+                'perihal_surat' => null,
             ]);
         }
 
@@ -445,6 +450,7 @@ class SppdLuarKotaController extends Controller
             'pengirim_surat' => ['required', 'string', 'max:500'],
             'nomor_surat' => ['nullable', 'string', 'max:150'],
             'tanggal_surat' => ['required', 'date'],
+            'perihal_surat' => ['nullable', 'string', 'max:2000'],
             'tanggal_spt' => ['required', 'date'],
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_kembali' => ['required', 'date', 'after_or_equal:tanggal_berangkat'],
@@ -464,11 +470,12 @@ class SppdLuarKotaController extends Controller
         $lamaHari = max(1, (int) Carbon::parse($validated['tanggal_berangkat'])->diffInDays(Carbon::parse($validated['tanggal_kembali'])) + 1);
         $allPegawai = SppdPegawai::all()->keyBy('id');
 
-        DB::transaction(function () use ($validated, $sppdLuarKota, $lamaHari, $allPegawai): void {
+        DB::transaction(function () use ($validated, $sppdLuarKota, $lamaHari, $allPegawai, $tanpaSurat): void {
             $sppdLuarKota->update([
                 'pengirim_surat' => trim($validated['pengirim_surat']),
                 'nomor_surat' => ! empty($validated['nomor_surat']) ? trim($validated['nomor_surat']) : null,
                 'tanggal_surat' => $validated['tanggal_surat'],
+                'perihal_surat' => ! $tanpaSurat && ! empty($validated['perihal_surat']) ? trim($validated['perihal_surat']) : null,
                 'tanggal_spt' => $validated['tanggal_spt'],
                 'tanggal_berangkat' => $validated['tanggal_berangkat'],
                 'tanggal_kembali' => $validated['tanggal_kembali'],
@@ -567,11 +574,13 @@ class SppdLuarKotaController extends Controller
             $kadinNipFormatted = self::formatNipSpaced($kadin?->nip);
 
             // Dasar: Jika Tanpa Surat -> gunakan langsung teks dasar regulasi (1. UU No 18/2012; 2. PP No 17/2015).
-            // Jika Dengan Surat -> Surat dari {pengirim_surat} tanggal {tanggal_surat_indo} nomor: {nomor_surat}, perihal: {perihal}.
+            // Jika Dengan Surat -> Surat dari {pengirim_surat} tanggal {tanggal_surat_indo} nomor: {nomor_surat}, perihal: {perihal_surat ?? perihal}.
             $pengirim = trim((string) $sppd->pengirim_surat);
             $tglSuratIndo = self::formatIndoDate($sppd->tanggal_surat);
             $nomorSurat = trim((string) ($sppd->nomor_surat ?? ''));
             $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
+            $perihalSuratClean = rtrim(trim((string) ($sppd->perihal_surat ?? '')), '.');
+            $dasarPerihal = $perihalSuratClean !== '' ? $perihalSuratClean : $perihalClean;
 
             $isTanpaSurat = self::isTanpaSuratText($pengirim);
 
@@ -581,31 +590,18 @@ class SppdLuarKotaController extends Controller
             } else {
                 $dasarText = "Surat dari {$pengirim} tanggal {$tglSuratIndo}";
                 if ($nomorSurat !== '') {
-                    $dasarText .= " nomor: {$nomorSurat}";
+                    $dasarText .= " nomor {$nomorSurat}";
                 }
-                $dasarText .= ", perihal: {$perihalClean}.";
+                if ($dasarPerihal !== '') {
+                    $dasarText .= " perihal {$dasarPerihal}";
+                }
+                $dasarText .= '.';
                 $dasarItems = [];
             }
 
-            // Untuk Poin 1:
-            // Jika Tanpa Surat -> Hilangkan tulisan "Menghadiri", langsung tujuannya/perihalnya apa.
-            // Jika Dengan Surat -> Menghadiri {perihal}. (jangan gandakan jika sudah diawali kata kerja)
-            if ($isTanpaSurat) {
-                $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-                $untukPoin1 = ucfirst(trim((string) $cleanedPerihal)).'.';
-            } else {
-                $lowerPerihal = strtolower($perihalClean);
-                if (
-                    str_starts_with($lowerPerihal, 'menghadiri ') ||
-                    str_starts_with($lowerPerihal, 'melaksanakan ') ||
-                    str_starts_with($lowerPerihal, 'mengikuti ') ||
-                    str_starts_with($lowerPerihal, 'melakukan ')
-                ) {
-                    $untukPoin1 = ucfirst($perihalClean).'.';
-                } else {
-                    $untukPoin1 = 'Menghadiri '.$perihalClean.'.';
-                }
-            }
+            // Untuk Poin 1: tampilkan langsung perihal/maksud perjalanan tanpa awalan "Menghadiri".
+            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
+            $untukPoin1 = ucfirst(trim((string) $cleanedPerihal)).'.';
 
             // Untuk Poin 2: jadwal & tempat
             $berangkat = Carbon::parse($sppd->tanggal_berangkat);
@@ -673,7 +669,7 @@ class SppdLuarKotaController extends Controller
                 'tanggal_spt_indo' => self::formatIndoDate($tglSptCarbon),
                 'participants' => $participants,
                 'kadin_prefix' => $isPlt ? 'Plt.' : '',
-                'kadin_nama' => $kadin?->nama ?? 'RORY FIRMANSYAH, S.STP., M.Si',
+                'kadin_nama' => mb_strtoupper((string) ($kadin?->nama ?? 'RORY FIRMANSYAH, S.STP., M.Si'), 'UTF-8'),
                 'kadin_pangkat_gol' => $kadinPangkatGol,
                 'kadin_nip' => $kadinNipFormatted,
             ];
@@ -801,7 +797,7 @@ class SppdLuarKotaController extends Controller
         $refDate = Carbon::parse($last->tanggal_berangkat);
         $bulanTahun = ($bulanIndo[$refDate->month] ?? $refDate->format('F')).' '.$refDate->year;
 
-        $kpaNama = $kadin?->nama ?? '-';
+        $kpaNama = mb_strtoupper((string) ($kadin?->nama ?? '-'), 'UTF-8');
         $kpaNip = self::formatNipSpaced($kadin?->nip);
 
         $safeBatch = preg_replace('/[^A-Za-z0-9\-_]/', '_', $batchCode);
@@ -885,24 +881,8 @@ class SppdLuarKotaController extends Controller
         foreach ($records as $sppd) {
             $tglIndo = self::formatIndoDateRange($sppd->tanggal_berangkat, $sppd->tanggal_kembali);
 
-            $rawPerihal = trim((string) preg_replace('/^melaksanakan\s+/i', '', trim((string) ($sppd->perihal ?? ''))));
-            $rawPerihal = rtrim($rawPerihal, '. ');
-            $rawTempat = trim((string) ($sppd->tujuan ?? ''));
             $rawKabKota = trim((string) ($sppd->kab_kota ?? ''));
-
-            if ($rawTempat !== '' && $rawKabKota !== '' && ! str_contains(strtolower($rawTempat), strtolower($rawKabKota))) {
-                $lokasiLengkap = "{$rawTempat}, {$rawKabKota}";
-            } else {
-                $lokasiLengkap = $rawTempat !== '' ? $rawTempat : $rawKabKota;
-            }
-
-            if ($rawPerihal !== '' && $lokasiLengkap !== '') {
-                $tujuanShort = "Melaksanakan {$rawPerihal} di {$lokasiLengkap} Tahun Anggaran {$tahunSaatIni}";
-            } elseif ($lokasiLengkap !== '') {
-                $tujuanShort = "Melaksanakan Perjalanan Dinas di {$lokasiLengkap} Tahun Anggaran {$tahunSaatIni}";
-            } else {
-                $tujuanShort = "Melaksanakan {$rawPerihal} Tahun Anggaran {$tahunSaatIni}";
-            }
+            $tujuanShort = $rawKabKota !== '' ? $rawKabKota : trim((string) ($sppd->tujuan ?? ''));
 
             $sppdTransportSum = 0.0;
 
@@ -1193,26 +1173,9 @@ class SppdLuarKotaController extends Controller
             $tujuanKabKota = $rawKabKota !== '' ? $rawKabKota : trim((string) $sppd->tujuan);
 
             // Uraian kegiatan di bawah Sesuai dengan SPD No:
-            $pengirim = trim((string) $sppd->pengirim_surat);
             $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $isTanpaSurat = self::isTanpaSuratText($pengirim);
-
-            if ($isTanpaSurat) {
-                $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-                $uraianBase = ucfirst(trim((string) $cleanedPerihal));
-            } else {
-                $lowerPerihal = strtolower($perihalClean);
-                if (
-                    str_starts_with($lowerPerihal, 'menghadiri ') ||
-                    str_starts_with($lowerPerihal, 'melaksanakan ') ||
-                    str_starts_with($lowerPerihal, 'mengikuti ') ||
-                    str_starts_with($lowerPerihal, 'melakukan ')
-                ) {
-                    $uraianBase = ucfirst($perihalClean);
-                } else {
-                    $uraianBase = 'Menghadiri '.$perihalClean;
-                }
-            }
+            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
+            $uraianBase = ucfirst(trim((string) $cleanedPerihal));
 
             if ($tujuanKabKota !== '' && stripos($uraianBase, 'di '.$tujuanKabKota) === false) {
                 $uraianKegiatan = $uraianBase.' di '.$tujuanKabKota;
@@ -1305,29 +1268,16 @@ class SppdLuarKotaController extends Controller
             $rawKabKota = trim((string) ($sppd->kab_kota ?? ''));
             $tujuanKabKota = $rawKabKota !== '' ? $rawKabKota : trim((string) $sppd->tujuan);
 
-            $pengirim = trim((string) $sppd->pengirim_surat);
             $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $isTanpaSurat = self::isTanpaSuratText($pengirim);
+            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
+            $uraianBase = trim((string) $cleanedPerihal);
 
-            if ($isTanpaSurat) {
-                $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-                $uraianBase = trim((string) $cleanedPerihal);
-            } else {
-                $lowerPerihal = strtolower($perihalClean);
-                if (
-                    str_starts_with($lowerPerihal, 'menghadiri ') ||
-                    str_starts_with($lowerPerihal, 'melaksanakan ') ||
-                    str_starts_with($lowerPerihal, 'mengikuti ') ||
-                    str_starts_with($lowerPerihal, 'melakukan ')
-                ) {
-                    $uraianBase = lcfirst($perihalClean);
-                } else {
-                    $uraianBase = 'menghadiri '.$perihalClean;
-                }
-            }
-
-            if ($tujuanKabKota !== '' && stripos($uraianBase, 'di '.$tujuanKabKota) === false) {
-                $untukUraian = $uraianBase.' di '.$tujuanKabKota;
+            if (
+                $tujuanKabKota !== '' &&
+                stripos($uraianBase, 'ke '.$tujuanKabKota) === false &&
+                stripos($uraianBase, 'di '.$tujuanKabKota) === false
+            ) {
+                $untukUraian = $uraianBase.' ke '.$tujuanKabKota;
             } else {
                 $untukUraian = $uraianBase;
             }
@@ -1431,26 +1381,9 @@ class SppdLuarKotaController extends Controller
             })->values()->all();
 
             // Maksud Perjalanan Dinas
-            $pengirim = trim((string) $sppd->pengirim_surat);
             $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $isTanpaSurat = self::isTanpaSuratText($pengirim);
-
-            if ($isTanpaSurat) {
-                $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-                $maksudPerjalanan = ucfirst(trim((string) $cleanedPerihal));
-            } else {
-                $lowerPerihal = strtolower($perihalClean);
-                if (
-                    str_starts_with($lowerPerihal, 'menghadiri ') ||
-                    str_starts_with($lowerPerihal, 'melaksanakan ') ||
-                    str_starts_with($lowerPerihal, 'mengikuti ') ||
-                    str_starts_with($lowerPerihal, 'melakukan ')
-                ) {
-                    $maksudPerjalanan = ucfirst($perihalClean);
-                } else {
-                    $maksudPerjalanan = 'Menghadiri '.$perihalClean;
-                }
-            }
+            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
+            $maksudPerjalanan = ucfirst(trim((string) $cleanedPerihal));
 
             // Tempat tujuan lengkap: tujuan, alamat_lengkap, kab_kota (tanpa duplikasi)
             $tujuanClean = rtrim(trim((string) $sppd->tujuan), ',. ');
@@ -1653,17 +1586,8 @@ class SppdLuarKotaController extends Controller
                 : $tujuanClean;
 
             $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $lowerPerihal = strtolower($perihalClean);
-            if (
-                str_starts_with($lowerPerihal, 'menghadiri ') ||
-                str_starts_with($lowerPerihal, 'melaksanakan ') ||
-                str_starts_with($lowerPerihal, 'mengikuti ') ||
-                str_starts_with($lowerPerihal, 'melakukan ')
-            ) {
-                $maksudTujuan = ucfirst($perihalClean);
-            } else {
-                $maksudTujuan = 'Menghadiri '.$perihalClean;
-            }
+            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
+            $maksudTujuan = ucfirst(trim((string) $cleanedPerihal));
 
             return [
                 'tempat_tujuan' => $tempatTujuan,

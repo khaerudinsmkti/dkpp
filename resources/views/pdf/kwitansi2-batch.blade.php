@@ -213,7 +213,7 @@
                 <td class="c-label" style="padding-top: 14px;">Untuk</td>
                 <td class="c-colon" style="padding-top: 14px;">:</td>
                 <td style="padding-top: 14px;">
-                    Biaya perjalanan dinas dalam rangka melaksanakan {{ $sppd['tujuan'] }} di {{ $sppd['lokasi_desa_kecamatan'] }}
+                    Biaya perjalanan dinas dalam rangka {{ $sppd['tujuan'] }} di {{ $sppd['lokasi_desa_kecamatan'] }}
                 </td>
             </tr>
             <tr>

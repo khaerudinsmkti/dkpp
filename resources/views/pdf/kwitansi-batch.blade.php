@@ -304,7 +304,7 @@
         </table>
 
         <div class="kegiatan-line">
-            Melaksanakan Kegiatan {{ $namaSubKegiatan }} Tahun Anggaran {{ $tahunAnggaran }}.
+            {{ $sppd['kegiatan_untuk'] ?? $namaSubKegiatan }} Tahun Anggaran {{ $tahunAnggaran }}.
         </div>
 
         {{-- JUMLAH --}}

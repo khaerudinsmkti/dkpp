@@ -24,6 +24,31 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SppdDalamKotaController extends Controller
 {
+    public const DEFAULT_DASAR_TANPA_SURAT = 'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan.';
+
+    /**
+     * Pecah teks dasar regulasi bernomor ("1. ...; 2. ...") menjadi array item untuk ditampilkan rapi di PDF.
+     *
+     * @return array<int, string>
+     */
+    private static function parseNumberedDasarItems(string $text): array
+    {
+        $trimmed = trim($text);
+        if ($trimmed === '' || ! preg_match('/(?:^|[;\n])\s*\d+\.\s+/u', $trimmed)) {
+            return [];
+        }
+
+        $parts = preg_split('/(?:^|[;\n]+)\s*\d+\.\s+/u', $trimmed, -1, PREG_SPLIT_NO_EMPTY);
+        if (! is_array($parts) || count($parts) < 2) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            fn (string $p): string => trim($p, " \t\n\r\0\x0B;"),
+            $parts
+        ), fn (string $p): bool => $p !== ''));
+    }
+
     /**
      * Konversi angka ke kalimat Terbilang Bahasa Indonesia.
      */
@@ -310,6 +335,16 @@ class SppdDalamKotaController extends Controller
                         'id' => $sppd->id,
                         'nomor_spt' => $sppd->nomor_spt ?: '800.1.11.1/          /KDP',
                         'raw_nomor_spt' => $sppd->nomor_spt,
+                        'tanpa_surat' => $sppd->tanpa_surat === null ? true : (bool) $sppd->tanpa_surat,
+                        'pengirim_surat' => $sppd->pengirim_surat,
+                        'nomor_surat' => $sppd->nomor_surat,
+                        'tanggal_surat' => $sppd->tanggal_surat
+                            ? Carbon::parse($sppd->tanggal_surat)->format('Y-m-d')
+                            : null,
+                        'tanggal_surat_formatted' => $sppd->tanggal_surat
+                            ? self::formatIndoDate($sppd->tanggal_surat)
+                            : '-',
+                        'perihal_surat' => $sppd->perihal_surat,
                         'tanggal_spt' => Carbon::parse($sppd->tanggal_spt)->format('Y-m-d'),
                         'tanggal_spt_formatted' => self::formatIndoDate($sppd->tanggal_spt),
                         'tanggal_berangkat' => Carbon::parse($sppd->tanggal_berangkat)->format('Y-m-d'),
@@ -641,14 +676,12 @@ HTML;
                 $nomorSptHtml = e($rawNomor);
             }
 
-            // Poin 1 Untuk: Melaksanakan Kegiatan (dinamis sesuai inputan tujuan) Tahun Anggaran (tahun ini)
-            $rawTujuanInput = trim((string) $sppd->tujuan);
+            // Poin 1 Untuk: (dinamis sesuai inputan tujuan) Tahun Anggaran (tahun ini)
+            $rawTujuanInput = rtrim(trim((string) $sppd->tujuan), '. ');
             if ($rawTujuanInput !== '') {
-                $kegiatanUntuk = str_starts_with(strtolower($rawTujuanInput), 'kegiatan ')
-                    ? $rawTujuanInput
-                    : 'Kegiatan '.$rawTujuanInput;
+                $kegiatanUntuk = $rawTujuanInput;
             } else {
-                $kegiatanUntuk = 'Kegiatan '.($sppd->subKegiatan?->sub_kegiatan ?: 'Koordinasi dan Sinkronisasi Pemantauan Stok, Pasokan dan Harga Pangan Pokok Strategis');
+                $kegiatanUntuk = $sppd->subKegiatan?->sub_kegiatan ?: 'Koordinasi dan Sinkronisasi Pemantauan Stok, Pasokan dan Harga Pangan Pokok Strategis';
             }
             $tahunAnggaran = date('Y');
 
@@ -672,8 +705,39 @@ HTML;
                 ];
             })->values()->all();
 
+            $isTanpaSurat = $sppd->tanpa_surat === null ? true : (bool) $sppd->tanpa_surat;
+            $pengirim = trim((string) ($sppd->pengirim_surat ?? ''));
+            $perihalSuratRaw = trim((string) ($sppd->perihal_surat ?? ''));
+
+            if ($isTanpaSurat) {
+                $dasarRaw = $pengirim !== ''
+                    ? $pengirim
+                    : ($perihalSuratRaw !== '' ? $perihalSuratRaw : self::DEFAULT_DASAR_TANPA_SURAT);
+                $dasarText = str_ends_with($dasarRaw, '.') ? $dasarRaw : $dasarRaw.'.';
+                $dasarItems = self::parseNumberedDasarItems($dasarRaw);
+            } else {
+                $tglSuratIndo = $sppd->tanggal_surat ? self::formatIndoDate($sppd->tanggal_surat) : '-';
+                $nomorSurat = trim((string) ($sppd->nomor_surat ?? ''));
+                $perihalClean = rtrim($perihalSuratRaw, '.');
+                $tujuanClean = rtrim(trim((string) ($sppd->tujuan ?? '')), '.');
+
+                $dasarText = "Surat dari {$pengirim} tanggal {$tglSuratIndo}";
+                if ($nomorSurat !== '') {
+                    $dasarText .= " nomor {$nomorSurat}";
+                }
+                $perihalText = $perihalClean !== '' ? $perihalClean : $tujuanClean;
+                if ($perihalText !== '') {
+                    $dasarText .= " perihal {$perihalText}.";
+                } else {
+                    $dasarText .= '.';
+                }
+                $dasarItems = [];
+            }
+
             return [
                 'nomor_spt_html' => $nomorSptHtml,
+                'dasar_text' => $dasarText,
+                'dasar_items' => $dasarItems,
                 'kegiatan_untuk' => $kegiatanUntuk,
                 'tahun_anggaran' => $tahunAnggaran,
                 'hari_berangkat' => self::formatIndoDayName($sppd->tanggal_berangkat),
@@ -754,7 +818,7 @@ HTML;
         $noRekening = $sk?->no_rekening ?: '5.1.02.04.01.0003';
         $tahunAnggaran = $dpa?->tahun_anggaran ?: Carbon::parse($first->tanggal_berangkat)->format('Y');
 
-        $kadinNama = $kadin?->nama ?? 'RORY FIRMANSYAH.S.STP.M.Si';
+        $kadinNama = mb_strtoupper((string) ($kadin?->nama ?? 'RORY FIRMANSYAH.S.STP.M.Si'), 'UTF-8');
         $kadinNip = preg_replace('/\D/', '', (string) ($kadin?->nip ?? '')) ?: ($kadin?->nip ?? '197801011997031003');
 
         $safeBatch = preg_replace('/[^A-Za-z0-9\-_]/', '_', $batchCode);
@@ -820,8 +884,7 @@ HTML;
         $rows = [];
         foreach ($records as $sppd) {
             $tglIndo = self::formatIndoDate($sppd->tanggal_berangkat);
-            $rawTujuan = trim((string) preg_replace('/^melaksanakan\s+/i', '', trim((string) $sppd->tujuan)));
-            $rawTujuan = rtrim($rawTujuan, '. ');
+            $rawTujuan = rtrim(trim((string) $sppd->tujuan), '. ');
             $rawDesa = trim((string) ($sppd->nama_desa ?? ''));
             $rawKec = trim((string) ($sppd->nama_kecamatan ?? ''));
 
@@ -837,8 +900,8 @@ HTML;
             $lokasiText = implode(' ', $lokasiParts);
 
             $tujuanKalimat = $lokasiText !== ''
-                ? "Melaksanakan {$rawTujuan} di {$lokasiText} Tahun Anggaran {$tahunSaatIni}"
-                : "Melaksanakan {$rawTujuan} Tahun Anggaran {$tahunSaatIni}";
+                ? "{$rawTujuan} di {$lokasiText} Tahun Anggaran {$tahunSaatIni}"
+                : "{$rawTujuan} Tahun Anggaran {$tahunSaatIni}";
 
             foreach ($sppd->participants as $pt) {
                 $uangSaku = (float) $pt->uang_saku;
@@ -1044,12 +1107,17 @@ HTML;
 
             $totalUangSaku = (float) $sppd->total_uang_saku;
             $tempatTujuan = ! empty($sppd->nama_desa) ? trim($sppd->nama_desa) : trim($sppd->tujuan);
+            $rawTujuanInput = rtrim(trim((string) $sppd->tujuan), '. ');
+            $kegiatanUntuk = $rawTujuanInput !== ''
+                ? $rawTujuanInput
+                : ($sppd->subKegiatan?->sub_kegiatan ?: 'Koordinasi dan Sinkronisasi Pemantauan Stok, Pasokan dan Harga Pangan Pokok Strategis');
             $kadinNipCompact = preg_replace('/\D/', '', (string) ($kadin?->nip ?? '')) ?: ($kadin?->nip ?? '197801011997031003');
 
             return [
                 'nomor_spt' => trim((string) ($sppd->nomor_spt ?? '')),
                 'tanggal_berangkat_indo' => self::formatIndoDate($sppd->tanggal_berangkat),
                 'tempat_tujuan' => $tempatTujuan,
+                'kegiatan_untuk' => $kegiatanUntuk,
                 'nama_kecamatan' => $sppd->nama_kecamatan,
                 'total_formatted' => number_format($totalUangSaku, 0, ',', '.'),
                 'terbilang_text' => self::formatTerbilangRupiah($totalUangSaku),
@@ -1306,7 +1374,17 @@ HTML;
         $rows = [];
         foreach ($records as $sppd) {
             $tglIndo = self::formatIndoDate($sppd->tanggal_berangkat);
-            $tujuanLokasi = ! empty($sppd->nama_desa) ? trim($sppd->nama_desa) : trim($sppd->tujuan);
+            $rawDesa = trim((string) ($sppd->nama_desa ?? ''));
+            $rawKec = trim((string) ($sppd->nama_kecamatan ?? ''));
+            $kecLabel = $rawKec !== ''
+                ? (preg_match('/^(kec\.|kecamatan)\s+/i', $rawKec) ? $rawKec : 'Kec. '.$rawKec)
+                : '';
+            $baseLokasi = $rawDesa !== '' ? $rawDesa : trim((string) $sppd->tujuan);
+            if ($baseLokasi !== '' && $kecLabel !== '' && stripos($baseLokasi, $rawKec) === false) {
+                $tujuanLokasi = "{$baseLokasi}, {$kecLabel}";
+            } else {
+                $tujuanLokasi = $baseLokasi !== '' ? $baseLokasi : $kecLabel;
+            }
             $sortedParticipants = $sppd->participants->sortBy([
                 ['urutan', 'asc'],
                 ['id', 'asc'],
@@ -1378,10 +1456,7 @@ HTML;
                 ? "{$desaInput}, Kecamatan {$sppd->nama_kecamatan}"
                 : "Kecamatan {$sppd->nama_kecamatan}";
 
-            $rawTujuan = trim($sppd->tujuan);
-            $maksudTujuan = preg_match('/^kegiatan\s+/i', $rawTujuan)
-                ? $rawTujuan
-                : "kegiatan {$rawTujuan}";
+            $maksudTujuan = rtrim(trim((string) $sppd->tujuan), '. ');
 
             return [
                 'tanggal_berangkat_indo' => self::formatIndoDate($sppd->tanggal_berangkat),
@@ -1758,14 +1833,34 @@ HTML;
 
     public function storeSppd(Request $request): RedirectResponse
     {
+        $tanpaSurat = $request->has('tanpa_surat') ? $request->boolean('tanpa_surat') : true;
+        if ($tanpaSurat) {
+            $pengirimInput = trim((string) $request->input('pengirim_surat', ''));
+            $request->merge([
+                'tanpa_surat' => true,
+                'pengirim_surat' => $pengirimInput !== '' ? $pengirimInput : self::DEFAULT_DASAR_TANPA_SURAT,
+                'nomor_surat' => null,
+                'tanggal_surat' => null,
+                'perihal_surat' => null,
+            ]);
+        } else {
+            $request->merge(['tanpa_surat' => false]);
+        }
+
         $validated = $request->validate([
             'batch_code' => ['nullable', 'string', 'max:60'],
             'sub_kegiatan_id' => ['required', 'exists:sppd_sub_kegiatans,id'],
             'dpa_id' => ['nullable', 'exists:sppd_dpas,id'],
+            'tanpa_surat' => ['required', 'boolean'],
+            'pengirim_surat' => [$tanpaSurat ? 'nullable' : 'required', 'string', 'max:1000'],
+            'nomor_surat' => ['nullable', 'string', 'max:150'],
+            'tanggal_surat' => [$tanpaSurat ? 'nullable' : 'required', 'date'],
+            'perihal_surat' => ['nullable', 'string', 'max:2000'],
             'batches' => ['required', 'array', 'min:1'],
             'batches.*.sub_kegiatan_id' => ['nullable', 'exists:sppd_sub_kegiatans,id'],
             'batches.*.dpa_id' => ['nullable', 'exists:sppd_dpas,id'],
             'batches.*.nomor_spt' => ['nullable', 'string', 'max:100'],
+            'batches.*.perihal_surat' => ['nullable', 'string', 'max:2000'],
             'batches.*.tanggal_berangkat' => ['required', 'date'],
             'batches.*.tanggal_spt' => ['required', 'date'],
             'batches.*.tujuan' => ['required', 'string', 'max:1000'],
@@ -1839,12 +1934,26 @@ HTML;
                     : $globalDpaId;
 
                 $desaName = ! empty($batch['nama_desa']) ? trim($batch['nama_desa']) : null;
+                $isTanpaSurat = (bool) ($validated['tanpa_surat'] ?? true);
+                $pengirimSuratVal = ! empty($validated['pengirim_surat'])
+                    ? trim((string) $validated['pengirim_surat'])
+                    : ($isTanpaSurat ? self::DEFAULT_DASAR_TANPA_SURAT : null);
+                $batchPerihalSurat = $isTanpaSurat
+                    ? null
+                    : (! empty($batch['perihal_surat'])
+                        ? trim((string) $batch['perihal_surat'])
+                        : (! empty($validated['perihal_surat']) ? trim((string) $validated['perihal_surat']) : null));
 
                 $sppd = SppdDalamKota::create([
                     'batch_code' => $batchCode,
                     'sub_kegiatan_id' => $batchSubKegiatanId,
                     'dpa_id' => $batchDpaId,
                     'nomor_spt' => ! empty($batch['nomor_spt']) ? trim($batch['nomor_spt']) : null,
+                    'tanpa_surat' => $isTanpaSurat,
+                    'pengirim_surat' => $pengirimSuratVal,
+                    'nomor_surat' => $isTanpaSurat ? null : (! empty($validated['nomor_surat']) ? trim((string) $validated['nomor_surat']) : null),
+                    'tanggal_surat' => $isTanpaSurat ? null : ($validated['tanggal_surat'] ?? null),
+                    'perihal_surat' => $batchPerihalSurat,
                     'tanggal_spt' => $batch['tanggal_spt'],
                     'tanggal_berangkat' => $batch['tanggal_berangkat'],
                     'tujuan' => trim($batch['tujuan']),
@@ -1932,8 +2041,27 @@ HTML;
 
     public function updateSppd(Request $request, SppdDalamKota $sppd): RedirectResponse
     {
+        $tanpaSurat = $request->has('tanpa_surat') ? $request->boolean('tanpa_surat') : true;
+        if ($tanpaSurat) {
+            $pengirimInput = trim((string) $request->input('pengirim_surat', ''));
+            $request->merge([
+                'tanpa_surat' => true,
+                'pengirim_surat' => $pengirimInput !== '' ? $pengirimInput : self::DEFAULT_DASAR_TANPA_SURAT,
+                'nomor_surat' => null,
+                'tanggal_surat' => null,
+                'perihal_surat' => null,
+            ]);
+        } else {
+            $request->merge(['tanpa_surat' => false]);
+        }
+
         $validated = $request->validate([
             'nomor_spt' => ['nullable', 'string', 'max:100'],
+            'tanpa_surat' => ['required', 'boolean'],
+            'pengirim_surat' => [$tanpaSurat ? 'nullable' : 'required', 'string', 'max:1000'],
+            'nomor_surat' => ['nullable', 'string', 'max:150'],
+            'tanggal_surat' => [$tanpaSurat ? 'nullable' : 'required', 'date'],
+            'perihal_surat' => ['nullable', 'string', 'max:2000'],
             'tanggal_berangkat' => ['required', 'date'],
             'tanggal_spt' => ['required', 'date'],
             'tujuan' => ['required', 'string', 'max:1000'],
@@ -1965,8 +2093,16 @@ HTML;
             $desaName = ! empty($validated['nama_desa']) ? trim($validated['nama_desa']) : null;
             $tujuanText = trim($validated['tujuan']);
 
+            $isTanpaSurat = (bool) ($validated['tanpa_surat'] ?? true);
             $sppd->update([
                 'nomor_spt' => ! empty($validated['nomor_spt']) ? trim($validated['nomor_spt']) : null,
+                'tanpa_surat' => $isTanpaSurat,
+                'pengirim_surat' => ! empty($validated['pengirim_surat'])
+                    ? trim((string) $validated['pengirim_surat'])
+                    : ($isTanpaSurat ? self::DEFAULT_DASAR_TANPA_SURAT : null),
+                'nomor_surat' => $isTanpaSurat ? null : (! empty($validated['nomor_surat']) ? trim((string) $validated['nomor_surat']) : null),
+                'tanggal_surat' => $isTanpaSurat ? null : ($validated['tanggal_surat'] ?? null),
+                'perihal_surat' => $isTanpaSurat ? null : (! empty($validated['perihal_surat']) ? trim((string) $validated['perihal_surat']) : null),
                 'tanggal_spt' => $validated['tanggal_spt'],
                 'tanggal_berangkat' => $validated['tanggal_berangkat'],
                 'tujuan' => $tujuanText,

@@ -141,6 +141,12 @@ interface SppdBatchChildItem {
     id: number;
     nomor_spt: string;
     raw_nomor_spt?: string | null;
+    tanpa_surat?: boolean;
+    pengirim_surat?: string | null;
+    nomor_surat?: string | null;
+    tanggal_surat?: string | null;
+    tanggal_surat_formatted?: string;
+    perihal_surat?: string | null;
     tanggal_spt: string;
     tanggal_spt_formatted: string;
     tanggal_berangkat: string;
@@ -524,8 +530,41 @@ export default function SppdDalamKotaIndex({
             setSelectedDpaId(defaultActiveDpaId);
         }
     }, [dpas, defaultActiveDpaId, selectedDpaId]);
+    const DEFAULT_DASAR_TANPA_SURAT =
+        'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan.';
+
     const [targetBatchSelection, setTargetBatchSelection] =
         useState<string>('NEW');
+    const [tanpaSurat, setTanpaSurat] = useState(true);
+    const [pengirimSurat, setPengirimSurat] = useState(
+        DEFAULT_DASAR_TANPA_SURAT
+    );
+    const [nomorSurat, setNomorSurat] = useState('');
+    const [tanggalSurat, setTanggalSurat] = useState(todayStr);
+    const [perihalSurat, setPerihalSurat] = useState('');
+
+    const handleToggleTanpaSurat = (checked: boolean) => {
+        setTanpaSurat(checked);
+        if (checked) {
+            if (!pengirimSurat.trim()) {
+                setPengirimSurat(DEFAULT_DASAR_TANPA_SURAT);
+            } else if (
+                pengirimSurat.trim() !== DEFAULT_DASAR_TANPA_SURAT &&
+                !pengirimSurat.includes('Undang-Undang')
+            ) {
+                setPengirimSurat(DEFAULT_DASAR_TANPA_SURAT);
+            }
+            setNomorSurat('');
+            setPerihalSurat('');
+        } else {
+            if (pengirimSurat.trim() === DEFAULT_DASAR_TANPA_SURAT) {
+                setPengirimSurat('');
+            }
+            if (!tanggalSurat) {
+                setTanggalSurat(todayStr);
+            }
+        }
+    };
 
     // State baris Batch yang sedang diklik/dibuka (expand) di tabel — default tersembunyi
     const [expandedBatches, setExpandedBatches] = useState<
@@ -638,7 +677,35 @@ export default function SppdDalamKotaIndex({
         useState<SppdBatchChildItem | null>(null);
     const [editingSppdBatchCode, setEditingSppdBatchCode] = useState('');
     const [esNomorSpt, setEsNomorSpt] = useState('');
+    const [esTanpaSurat, setEsTanpaSurat] = useState(true);
+    const [esPengirimSurat, setEsPengirimSurat] = useState(
+        DEFAULT_DASAR_TANPA_SURAT
+    );
+    const [esNomorSurat, setEsNomorSurat] = useState('');
+    const [esTanggalSurat, setEsTanggalSurat] = useState('');
+    const [esPerihalSurat, setEsPerihalSurat] = useState('');
     const [esTanggalBerangkat, setEsTanggalBerangkat] = useState('');
+
+    const handleToggleEditTanpaSurat = (checked: boolean) => {
+        setEsTanpaSurat(checked);
+        if (checked) {
+            if (
+                !esPengirimSurat.trim() ||
+                !esPengirimSurat.includes('Undang-Undang')
+            ) {
+                setEsPengirimSurat(DEFAULT_DASAR_TANPA_SURAT);
+            }
+            setEsNomorSurat('');
+            setEsPerihalSurat('');
+        } else {
+            if (esPengirimSurat.trim() === DEFAULT_DASAR_TANPA_SURAT) {
+                setEsPengirimSurat('');
+            }
+            if (!esTanggalSurat) {
+                setEsTanggalSurat(esTanggalSpt || todayStr);
+            }
+        }
+    };
     const [esTanggalSpt, setEsTanggalSpt] = useState('');
     const [esTujuan, setEsTujuan] = useState('');
     const [esNamaDesa, setEsNamaDesa] = useState('');
@@ -732,7 +799,20 @@ export default function SppdDalamKotaIndex({
     ) => {
         setEditingSppdItem(item);
         setEditingSppdBatchCode(batchCode);
+        const isNoLetter = item.tanpa_surat ?? true;
         setEsNomorSpt(item.raw_nomor_spt || '');
+        setEsTanpaSurat(isNoLetter);
+        setEsPengirimSurat(
+            item.pengirim_surat ||
+                (isNoLetter
+                    ? item.perihal_surat || DEFAULT_DASAR_TANPA_SURAT
+                    : '')
+        );
+        setEsNomorSurat(isNoLetter ? '' : item.nomor_surat || '');
+        setEsTanggalSurat(
+            isNoLetter ? '' : item.tanggal_surat || item.tanggal_spt || todayStr
+        );
+        setEsPerihalSurat(isNoLetter ? '' : item.perihal_surat || '');
         setEsTanggalBerangkat(item.tanggal_berangkat || todayStr);
         setEsTanggalSpt(item.tanggal_spt || todayStr);
         setEsTujuan(item.tujuan || '');
@@ -798,11 +878,32 @@ export default function SppdDalamKotaIndex({
             return;
         }
 
+        if (!esTanpaSurat && !esPengirimSurat.trim()) {
+            toast.error('Pengirim surat wajib diisi jika menggunakan dasar surat.');
+            return;
+        }
+        if (!esTanpaSurat && !esTanggalSurat) {
+            toast.error('Tanggal surat masuk wajib diisi jika menggunakan dasar surat.');
+            return;
+        }
+
         setIsSavingEditSppd(true);
         router.put(
             `/sppd-dalam-kota/sppd/${editingSppdItem.id}`,
             {
                 nomor_spt: esNomorSpt.trim() || null,
+                tanpa_surat: esTanpaSurat,
+                pengirim_surat:
+                    esTanpaSurat && !esPengirimSurat.trim()
+                        ? DEFAULT_DASAR_TANPA_SURAT
+                        : esPengirimSurat.trim(),
+                nomor_surat: esTanpaSurat
+                    ? null
+                    : esNomorSurat.trim() || null,
+                tanggal_surat: esTanpaSurat ? null : esTanggalSurat || null,
+                perihal_surat: esTanpaSurat
+                    ? null
+                    : esPerihalSurat.trim() || null,
                 tanggal_berangkat: esTanggalBerangkat,
                 tanggal_spt: esTanggalSpt,
                 tujuan: esTujuan.trim(),
@@ -1099,6 +1200,14 @@ export default function SppdDalamKotaIndex({
                     targetBatchSelection === 'NEW' ? null : targetBatchSelection,
                 sub_kegiatan_id: Number(selectedSubKegiatanId),
                 dpa_id: selectedDpaId ? Number(selectedDpaId) : null,
+                tanpa_surat: tanpaSurat,
+                pengirim_surat:
+                    tanpaSurat && !pengirimSurat.trim()
+                        ? DEFAULT_DASAR_TANPA_SURAT
+                        : pengirimSurat.trim(),
+                nomor_surat: tanpaSurat ? null : nomorSurat.trim() || null,
+                tanggal_surat: tanpaSurat ? null : tanggalSurat || null,
+                perihal_surat: tanpaSurat ? null : perihalSurat.trim() || null,
                 batches: batches.map((b) => ({
                     sub_kegiatan_id: Number(selectedSubKegiatanId),
                     dpa_id: selectedDpaId ? Number(selectedDpaId) : null,
@@ -1202,6 +1311,11 @@ export default function SppdDalamKotaIndex({
         setSelectedSubKegiatanId('');
         setSelectedDpaId(defaultActiveDpaId);
         setTargetBatchSelection('NEW');
+        setTanpaSurat(true);
+        setPengirimSurat(DEFAULT_DASAR_TANPA_SURAT);
+        setNomorSurat('');
+        setTanggalSurat(todayStr);
+        setPerihalSurat('');
         setCurrentStep(1);
         setIsFormExpanded(false);
         setAfterSavePromptOpen(false);
@@ -1219,6 +1333,14 @@ export default function SppdDalamKotaIndex({
             }
             if (!targetBatchSelection) {
                 toast.error('Silakan pilih Kelompok Batch terlebih dahulu.');
+                return;
+            }
+            if (!tanpaSurat && !pengirimSurat.trim()) {
+                toast.error('Pengirim surat wajib diisi jika menggunakan dasar surat.');
+                return;
+            }
+            if (!tanpaSurat && !tanggalSurat) {
+                toast.error('Tanggal surat masuk wajib diisi jika menggunakan dasar surat.');
                 return;
             }
             setCurrentStep(2);
@@ -2604,6 +2726,176 @@ export default function SppdDalamKotaIndex({
                                                                 )}
                                                             </SelectContent>
                                                         </Select>
+                                                    </div>
+
+                                                    <div className="min-w-0 space-y-3 rounded-xl border border-teal-200/80 bg-teal-50/20 p-3.5 md:col-span-12 dark:border-teal-900/60 dark:bg-teal-950/10">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 pb-2.5 dark:border-teal-900/50">
+                                                            <div>
+                                                                <span className="text-xs font-extrabold text-[#006565] dark:text-teal-300">
+                                                                    4. Dasar Surat (Untuk Bagian &ldquo;Dasar&rdquo; pada PDF SPT)
+                                                                </span>
+                                                                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                                                                    Pilih <strong>Tanpa Dasar Surat</strong> (regulasi default) atau <strong>Dengan Dasar Surat</strong> (surat masuk/undangan).
+                                                                </p>
+                                                            </div>
+                                                            <div className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-800">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        handleToggleTanpaSurat(
+                                                                            true
+                                                                        )
+                                                                    }
+                                                                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-all ${
+                                                                        tanpaSurat
+                                                                            ? 'bg-[#006565] text-white shadow-2xs'
+                                                                            : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400'
+                                                                    }`}
+                                                                >
+                                                                    Tanpa Dasar Surat
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        handleToggleTanpaSurat(
+                                                                            false
+                                                                        )
+                                                                    }
+                                                                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-all ${
+                                                                        !tanpaSurat
+                                                                            ? 'bg-white text-[#006565] shadow-2xs dark:bg-neutral-900 dark:text-teal-300'
+                                                                            : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400'
+                                                                    }`}
+                                                                >
+                                                                    Dengan Dasar Surat
+                                                                </button>
+                                                            </div>
+                                                        </div>
+
+                                                        {tanpaSurat ? (
+                                                            <div className="space-y-1.5">
+                                                                <Label className="text-xs font-bold">
+                                                                    Dasar Surat Tugas (Regulasi)
+                                                                </Label>
+                                                                <textarea
+                                                                    value={
+                                                                        pengirimSurat
+                                                                    }
+                                                                    onChange={(
+                                                                        e
+                                                                    ) =>
+                                                                        setPengirimSurat(
+                                                                            e
+                                                                                .target
+                                                                                .value
+                                                                        )
+                                                                    }
+                                                                    rows={2}
+                                                                    placeholder={
+                                                                        DEFAULT_DASAR_TANPA_SURAT
+                                                                    }
+                                                                    className="w-full rounded-md border border-input bg-white px-3 py-2 text-xs shadow-2xs focus-visible:ring-1 focus-visible:ring-[#006565] focus-visible:outline-none dark:bg-neutral-900"
+                                                                />
+                                                                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                                                                    Bisa diisi 1 regulasi atau bernomor (contoh: <code>1. UU No. 18 Tahun 2012...; 2. PP No. 17 Tahun 2015...</code>).
+                                                                </p>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="space-y-3">
+                                                                <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                                                                    <div className="space-y-1.5 md:col-span-5">
+                                                                        <Label className="text-xs font-bold">
+                                                                            Pengirim Surat *
+                                                                        </Label>
+                                                                        <Input
+                                                                            value={
+                                                                                pengirimSurat
+                                                                            }
+                                                                            onChange={(
+                                                                                e
+                                                                            ) =>
+                                                                                setPengirimSurat(
+                                                                                    e
+                                                                                        .target
+                                                                                        .value
+                                                                                )
+                                                                            }
+                                                                            placeholder="Contoh: Kepala Dinas Ketahanan Pangan dan Pertanian"
+                                                                            className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                                            required={
+                                                                                !tanpaSurat
+                                                                            }
+                                                                        />
+                                                                    </div>
+                                                                    <div className="space-y-1.5 md:col-span-4">
+                                                                        <Label className="text-xs font-bold">
+                                                                            Nomor Surat Masuk
+                                                                        </Label>
+                                                                        <Input
+                                                                            value={
+                                                                                nomorSurat
+                                                                            }
+                                                                            onChange={(
+                                                                                e
+                                                                            ) =>
+                                                                                setNomorSurat(
+                                                                                    e
+                                                                                        .target
+                                                                                        .value
+                                                                                )
+                                                                            }
+                                                                            placeholder="Contoh: 005/1234/DKPP"
+                                                                            className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="space-y-1.5 md:col-span-3">
+                                                                        <Label className="text-xs font-bold">
+                                                                            Tanggal Surat Masuk *
+                                                                        </Label>
+                                                                        <Input
+                                                                            type="date"
+                                                                            value={
+                                                                                tanggalSurat
+                                                                            }
+                                                                            onChange={(
+                                                                                e
+                                                                            ) =>
+                                                                                setTanggalSurat(
+                                                                                    e
+                                                                                        .target
+                                                                                        .value
+                                                                                )
+                                                                            }
+                                                                            className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                                            required={
+                                                                                !tanpaSurat
+                                                                            }
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                                <div className="space-y-1.5">
+                                                                    <Label className="text-xs font-bold">
+                                                                        Perihal Surat Masuk (Bagian Dasar Surat)
+                                                                    </Label>
+                                                                    <Input
+                                                                        value={
+                                                                            perihalSurat
+                                                                        }
+                                                                        onChange={(
+                                                                            e
+                                                                        ) =>
+                                                                            setPerihalSurat(
+                                                                                e
+                                                                                    .target
+                                                                                    .value
+                                                                            )
+                                                                        }
+                                                                        placeholder="Contoh: Undangan Rapat Koordinasi / Pemantauan Harga Pangan..."
+                                                                        className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
 
@@ -5854,6 +6146,132 @@ export default function SppdDalamKotaIndex({
                                         required
                                     />
                                 </div>
+                            </div>
+
+                            <div className="space-y-3 rounded-lg border border-teal-200/80 bg-teal-50/30 p-3 dark:border-teal-900 dark:bg-teal-950/20">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <Label className="text-xs font-bold text-[#006565] dark:text-teal-300">
+                                        Dasar Surat (PDF SPT)
+                                    </Label>
+                                    <div className="inline-flex rounded-md border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-800">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                handleToggleEditTanpaSurat(true)
+                                            }
+                                            className={`rounded px-2 py-0.5 text-[11px] font-bold transition-all ${
+                                                esTanpaSurat
+                                                    ? 'bg-[#006565] text-white shadow-2xs'
+                                                    : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400'
+                                            }`}
+                                        >
+                                            Tanpa Dasar Surat
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                handleToggleEditTanpaSurat(
+                                                    false
+                                                )
+                                            }
+                                            className={`rounded px-2 py-0.5 text-[11px] font-bold transition-all ${
+                                                !esTanpaSurat
+                                                    ? 'bg-white text-[#006565] shadow-2xs dark:bg-neutral-900 dark:text-teal-300'
+                                                    : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400'
+                                            }`}
+                                        >
+                                            Dengan Dasar Surat
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {esTanpaSurat ? (
+                                    <div className="space-y-1">
+                                        <Label className="text-xs">
+                                            Dasar Surat Tugas (Regulasi)
+                                        </Label>
+                                        <textarea
+                                            value={esPengirimSurat}
+                                            onChange={(e) =>
+                                                setEsPengirimSurat(
+                                                    e.target.value
+                                                )
+                                            }
+                                            rows={2}
+                                            placeholder={
+                                                DEFAULT_DASAR_TANPA_SURAT
+                                            }
+                                            className="w-full rounded-md border border-input bg-white px-3 py-2 text-xs dark:bg-neutral-900"
+                                        />
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2.5">
+                                        <div className="grid gap-2.5 sm:grid-cols-3">
+                                            <div className="space-y-1 sm:col-span-1">
+                                                <Label className="text-xs">
+                                                    Pengirim Surat *
+                                                </Label>
+                                                <Input
+                                                    value={esPengirimSurat}
+                                                    onChange={(e) =>
+                                                        setEsPengirimSurat(
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    placeholder="Nama instansi pengirim"
+                                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                    required={!esTanpaSurat}
+                                                />
+                                            </div>
+                                            <div className="space-y-1 sm:col-span-1">
+                                                <Label className="text-xs">
+                                                    Nomor Surat Masuk
+                                                </Label>
+                                                <Input
+                                                    value={esNomorSurat}
+                                                    onChange={(e) =>
+                                                        setEsNomorSurat(
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    placeholder="Contoh: 005/1234/DKPP"
+                                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                />
+                                            </div>
+                                            <div className="space-y-1 sm:col-span-1">
+                                                <Label className="text-xs">
+                                                    Tanggal Surat Masuk *
+                                                </Label>
+                                                <Input
+                                                    type="date"
+                                                    value={esTanggalSurat}
+                                                    onChange={(e) =>
+                                                        setEsTanggalSurat(
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                                    required={!esTanpaSurat}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs">
+                                                Perihal Surat Masuk (Bagian Dasar Surat)
+                                            </Label>
+                                            <Input
+                                                value={esPerihalSurat}
+                                                onChange={(e) =>
+                                                    setEsPerihalSurat(
+                                                        e.target.value
+                                                    )
+                                                }
+                                                placeholder="Perihal surat masuk untuk bagian Dasar pada PDF SPT"
+                                                className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">

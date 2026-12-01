@@ -12,6 +12,8 @@ import {
     Download,
     KeyRound,
     Loader2,
+    Maximize2,
+    Minimize2,
     Minus,
     Plus,
     RefreshCw,
@@ -146,6 +148,25 @@ function formatWibClock(d: Date): { dateLabel: string; timeLabel: string } {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const BERAS_MEDIUM_ID = '28';
+const BERAS_SPHP_ID = '109';
+const BERAS_MEDIUM_NON_SPHP_ID = '165';
+
+function computeBerasMedium(prices: Record<string, string>): string {
+    const nonSphp = Number(prices[BERAS_MEDIUM_NON_SPHP_ID]) || 0;
+    const sphp = Number(prices[BERAS_SPHP_ID]) || 0;
+    if (nonSphp > 0 && sphp > 0) {
+        return String(Math.round((nonSphp + sphp) / 2));
+    }
+    if (nonSphp > 0) {
+        return String(Math.round(nonSphp));
+    }
+    if (sphp > 0) {
+        return String(Math.round(sphp));
+    }
+    return '';
+}
+
 export default function HargaPanganIndex({
     selectedDate,
     previousDate,
@@ -183,6 +204,23 @@ export default function HargaPanganIndex({
     // Search & filter di dalam tabel
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
+    const [isTableFullscreen, setIsTableFullscreen] = useState(false);
+
+    useEffect(() => {
+        if (!isTableFullscreen) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setIsTableFullscreen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [isTableFullscreen]);
 
     // Copy modal
     const [copyModalOpen, setCopyModalOpen] = useState(false);
@@ -247,19 +285,29 @@ export default function HargaPanganIndex({
     };
 
     const updateRowPrice = (uid: string, komId: string, rawValue: string) => {
+        if (komId === BERAS_MEDIUM_ID) {
+            return;
+        }
         const clean = rawValue.replace(/[^0-9]/g, '');
         setRows((prev) =>
-            prev.map((r) =>
-                r.uid === uid
-                    ? {
-                          ...r,
-                          prices: {
-                              ...r.prices,
-                              [komId]: clean,
-                          },
-                      }
-                    : r
-            )
+            prev.map((r) => {
+                if (r.uid !== uid) return r;
+                const nextPrices: Record<string, string> = {
+                    ...r.prices,
+                    [komId]: clean,
+                };
+                if (
+                    komId === BERAS_MEDIUM_NON_SPHP_ID ||
+                    komId === BERAS_SPHP_ID
+                ) {
+                    nextPrices[BERAS_MEDIUM_ID] =
+                        computeBerasMedium(nextPrices);
+                }
+                return {
+                    ...r,
+                    prices: nextPrices,
+                };
+            })
         );
         setHasUnsavedChanges(true);
     };
@@ -884,8 +932,14 @@ export default function HargaPanganIndex({
                 )}
 
                 {/* CARD TABEL SPREADSHEET EDITABLE */}
-                <Card className="border-sidebar-border/70 shadow-xs">
-                    <CardHeader className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
+                <Card
+                    className={
+                        isTableFullscreen
+                            ? 'fixed inset-0 z-50 flex flex-col rounded-none border-0 bg-white shadow-none dark:bg-neutral-950'
+                            : 'border-sidebar-border/70 shadow-xs'
+                    }
+                >
+                    <CardHeader className="shrink-0 border-b border-neutral-100 pb-3 dark:border-neutral-800">
                         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                             <div className="flex flex-wrap items-center gap-2">
                                 <CardTitle className="text-base font-extrabold">
@@ -1022,11 +1076,44 @@ export default function HargaPanganIndex({
                                         </Button>
                                     </>
                                 )}
+
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        setIsTableFullscreen((prev) => !prev)
+                                    }
+                                    className="h-8 gap-1.5 border-neutral-300 text-xs font-bold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                                    title={
+                                        isTableFullscreen
+                                            ? 'Keluar Full Screen (Esc)'
+                                            : 'Tampilkan Tabel Full Screen'
+                                    }
+                                >
+                                    {isTableFullscreen ? (
+                                        <>
+                                            <Minimize2 className="size-3.5" />
+                                            Keluar Full Screen
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Maximize2 className="size-3.5" />
+                                            Full Screen
+                                        </>
+                                    )}
+                                </Button>
                             </div>
                         </div>
                     </CardHeader>
 
-                    <CardContent className="p-0">
+                    <CardContent
+                        className={
+                            isTableFullscreen
+                                ? 'min-h-0 flex-1 overflow-hidden p-0'
+                                : 'p-0'
+                        }
+                    >
                         {rows.length === 0 ? (
                             <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
                                 <Table2 className="size-10 text-neutral-300" />
@@ -1064,7 +1151,13 @@ export default function HargaPanganIndex({
                                 </div>
                             </div>
                         ) : (
-                            <div className="max-h-[68vh] overflow-auto">
+                            <div
+                                className={
+                                    isTableFullscreen
+                                        ? 'h-full overflow-auto'
+                                        : 'max-h-[68vh] overflow-auto'
+                                }
+                            >
                                 <table className="w-max border-collapse text-left text-xs">
                                     <thead className="sticky top-0 z-20">
                                         <tr className="border-b border-teal-200 bg-[#006565] text-[11px] font-bold text-white">
@@ -1126,7 +1219,10 @@ export default function HargaPanganIndex({
                                                 >
                                                     <div>{kom.nama}</div>
                                                     <div className="mt-0.5 text-[9.5px] font-normal text-teal-100">
-                                                        {kom.satuan}
+                                                        {kom.id ===
+                                                        BERAS_MEDIUM_ID
+                                                            ? 'Auto: (Non SPHP+SPHP)/2'
+                                                            : kom.satuan}
                                                     </div>
                                                 </th>
                                             ))}
@@ -1312,6 +1408,9 @@ export default function HargaPanganIndex({
 
                                                 {/* 27 Kolom Harga Komoditas */}
                                                 {masterKomoditas.map((kom) => {
+                                                    const isAutoBerasMedium =
+                                                        kom.id ===
+                                                        BERAS_MEDIUM_ID;
                                                     const val =
                                                         row.prices[kom.id] ||
                                                         '';
@@ -1321,19 +1420,33 @@ export default function HargaPanganIndex({
                                                         <td
                                                             key={kom.id}
                                                             className={`border-r border-neutral-200 p-1 dark:border-neutral-800 ${
-                                                                hasVal
-                                                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
-                                                                    : ''
+                                                                isAutoBerasMedium
+                                                                    ? 'bg-sky-50/70 dark:bg-sky-950/30'
+                                                                    : hasVal
+                                                                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
+                                                                      : ''
                                                             }`}
+                                                            title={
+                                                                isAutoBerasMedium
+                                                                    ? 'Otomatis dihitung dari (Beras Medium Non SPHP + Beras SPHP) / 2'
+                                                                    : undefined
+                                                            }
                                                         >
                                                             <input
                                                                 type="text"
                                                                 inputMode="numeric"
                                                                 value={val}
+                                                                readOnly={
+                                                                    isAutoBerasMedium
+                                                                }
                                                                 disabled={
                                                                     isSending
                                                                 }
-                                                                placeholder="-"
+                                                                placeholder={
+                                                                    isAutoBerasMedium
+                                                                        ? 'Auto'
+                                                                        : '-'
+                                                                }
                                                                 onChange={(e) =>
                                                                     updateRowPrice(
                                                                         row.uid,
@@ -1342,10 +1455,12 @@ export default function HargaPanganIndex({
                                                                             .value
                                                                     )
                                                                 }
-                                                                className={`h-8 w-full rounded border border-transparent bg-transparent px-2 text-right font-mono text-xs focus:border-[#006565] focus:bg-white focus:outline-none dark:focus:bg-neutral-900 ${
-                                                                    hasVal
-                                                                        ? 'font-bold text-[#005757] dark:text-emerald-300'
-                                                                        : 'text-neutral-400'
+                                                                className={`h-8 w-full rounded border border-transparent bg-transparent px-2 text-right font-mono text-xs focus:outline-none ${
+                                                                    isAutoBerasMedium
+                                                                        ? 'cursor-default font-bold text-sky-800 dark:text-sky-300'
+                                                                        : hasVal
+                                                                          ? 'font-bold text-[#005757] focus:border-[#006565] focus:bg-white dark:text-emerald-300 dark:focus:bg-neutral-900'
+                                                                          : 'text-neutral-400 focus:border-[#006565] focus:bg-white dark:focus:bg-neutral-900'
                                                                 }`}
                                                             />
                                                         </td>

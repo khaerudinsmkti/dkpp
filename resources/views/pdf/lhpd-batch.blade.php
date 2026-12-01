@@ -264,7 +264,7 @@
             <tr>
                 <td class="m-label">Maksud Tujuan</td>
                 <td class="m-colon">:</td>
-                <td>Melaksanakan {{ $sppd['maksud_tujuan'] }} Tahun Anggaran {{ $tahunAnggaran }}</td>
+                <td>{{ $sppd['maksud_tujuan'] }} Tahun Anggaran {{ $tahunAnggaran }}</td>
             </tr>
         </table>
 

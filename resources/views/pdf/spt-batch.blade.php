@@ -243,7 +243,20 @@
             <tr>
                 <td class="col-label">Dasar</td>
                 <td class="col-colon">:</td>
-                <td>Undang-Undang Nomor 18 Tahun 2012 tentang Pangan.</td>
+                <td style="text-align: justify;">
+                    @if (!empty($sppd['dasar_items']) && count($sppd['dasar_items']) > 1)
+                        <table class="untuk-item-table">
+                            @foreach ($sppd['dasar_items'] as $dIdx => $dItem)
+                                <tr>
+                                    <td class="u-no">{{ $dIdx + 1 }}.</td>
+                                    <td>{{ $dItem }}</td>
+                                </tr>
+                            @endforeach
+                        </table>
+                    @else
+                        {{ $sppd['dasar_text'] ?? 'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan.' }}
+                    @endif
+                </td>
             </tr>
         </table>
 
@@ -298,7 +311,7 @@
                         <tr>
                             <td class="u-no">1.</td>
                             <td>
-                                Melaksanakan {{ $sppd['kegiatan_untuk'] }} Tahun Anggaran {{ $sppd['tahun_anggaran'] }}.
+                                {{ $sppd['kegiatan_untuk'] }} Tahun Anggaran {{ $sppd['tahun_anggaran'] }}.
                             </td>
                         </tr>
                         <tr>
