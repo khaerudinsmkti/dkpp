@@ -1579,11 +1579,8 @@ class SppdLuarKotaController extends Controller
                 'nip' => self::formatNipSpaced($pt->nip),
             ])->values()->all();
 
-            $tujuanClean = rtrim(trim((string) $sppd->tujuan), ',. ');
-            $alamatClean = rtrim(trim((string) $sppd->alamat_lengkap), '. ');
-            $tempatTujuan = $alamatClean !== ''
-                ? "{$tujuanClean}, {$alamatClean}"
-                : $tujuanClean;
+            $rawKabKota = trim((string) ($sppd->kab_kota ?? ''));
+            $tempatTujuan = $rawKabKota !== '' ? $rawKabKota : rtrim(trim((string) $sppd->tujuan), ',. ');
 
             $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
             $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
