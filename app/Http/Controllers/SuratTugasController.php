@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SuratTugasController extends Controller
 {
-    public const DEFAULT_DASAR_TANPA_SURAT = '1. Undang-Undang Nomor 18 Tahun 2012 tentang Pangan; 2. PP No.17 Tahun 2015 tentang Ketahanan Pangan dan Gizi.';
+    public const DEFAULT_DASAR_TANPA_SURAT = '1. Undang-Undang Nomor 18 Tahun 2012 tentang Pangan; 2. PP No.17 Tahun 2015 tentang Ketahanan Pangan dan Gizi;';
 
     public const DEFAULT_JABATAN_KADIN = 'KEPALA DINAS KETAHANAN PANGAN DAN PERTANIAN KABUPATEN INDRAMAYU';
 
@@ -105,16 +105,13 @@ class SuratTugasController extends Controller
         }
 
         $items = array_values(array_filter(array_map(
-            fn (string $item) => rtrim(trim($item), '; '),
+            fn (string $item) => rtrim(trim($item), '.; '),
             $parts
         ), fn (string $item) => $item !== ''));
 
-        $total = count($items);
-        if ($total > 1) {
+        if (count($items) > 1) {
             foreach ($items as $idx => $val) {
-                if ($idx < $total - 1 && ! str_ends_with($val, ';') && ! str_ends_with($val, '.')) {
-                    $items[$idx] = $val.';';
-                }
+                $items[$idx] = $val.';';
             }
         }
 
@@ -559,23 +556,24 @@ class SuratTugasController extends Controller
         $pengirim = trim((string) $suratTugas->pengirim_surat);
         $tglSuratIndo = $suratTugas->tanggal_surat ? self::formatIndoDate($suratTugas->tanggal_surat) : '-';
         $nomorSurat = trim((string) ($suratTugas->nomor_surat ?? ''));
-        $perihalClean = rtrim(trim((string) ($suratTugas->perihal_surat ?? '')), '.');
-        $tujuanClean = rtrim(trim((string) $suratTugas->tujuan), '.');
+        $perihalClean = rtrim(trim((string) ($suratTugas->perihal_surat ?? '')), '.; ');
+        $tujuanClean = rtrim(trim((string) $suratTugas->tujuan), '.; ');
         $isTanpaSurat = (bool) $suratTugas->tanpa_surat;
 
         if ($isTanpaSurat) {
-            $dasarText = $pengirim;
+            $dasarText = rtrim($pengirim, '.; ').';';
             $dasarItems = self::parseNumberedDasarItems($pengirim);
         } else {
-            $dasarText = "Surat dari {$pengirim} tanggal {$tglSuratIndo}";
+            $pengirimPrefix = preg_match('/^surat\s+/iu', $pengirim) ? $pengirim : "Surat {$pengirim}";
+            $dasarText = "{$pengirimPrefix} tanggal {$tglSuratIndo}";
             if ($nomorSurat !== '') {
-                $dasarText .= " nomor: {$nomorSurat}";
+                $dasarText .= " Nomor {$nomorSurat}";
             }
             $perihalText = $perihalClean !== '' ? $perihalClean : $tujuanClean;
             if ($perihalText !== '') {
-                $dasarText .= ", perihal: {$perihalText}.";
+                $dasarText .= " perihal {$perihalText};";
             } else {
-                $dasarText .= '.';
+                $dasarText .= ';';
             }
             $dasarItems = [];
         }

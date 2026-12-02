@@ -531,7 +531,7 @@ export default function SppdDalamKotaIndex({
         }
     }, [dpas, defaultActiveDpaId, selectedDpaId]);
     const DEFAULT_DASAR_TANPA_SURAT =
-        'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan.';
+        'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan;';
 
     const [targetBatchSelection, setTargetBatchSelection] =
         useState<string>('NEW');

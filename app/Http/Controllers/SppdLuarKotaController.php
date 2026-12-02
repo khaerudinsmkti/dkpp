@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SppdLuarKotaController extends Controller
 {
-    public const DEFAULT_DASAR_TANPA_SURAT = '1. Undang-Undang Nomor 18 Tahun 2012 tentang Pangan; 2. PP No.17 Tahun 2015 tentang Ketahanan Pangan dan Gizi.';
+    public const DEFAULT_DASAR_TANPA_SURAT = '1. Undang-Undang Nomor 18 Tahun 2012 tentang Pangan; 2. PP No.17 Tahun 2015 tentang Ketahanan Pangan dan Gizi;';
 
     private static function isTanpaSuratText(?string $text): bool
     {
@@ -50,7 +50,13 @@ class SppdLuarKotaController extends Controller
             return [];
         }
 
-        return array_values(array_filter(array_map('trim', $parts), fn (string $p) => $p !== ''));
+        return array_values(array_map(
+            fn (string $p): string => $p.';',
+            array_filter(array_map(
+                fn (string $p): string => rtrim(trim($p), '.; '),
+                $parts
+            ), fn (string $p): bool => $p !== '')
+        ));
     }
 
     private static function ensureKabKotaColumnExists(): void
@@ -578,24 +584,25 @@ class SppdLuarKotaController extends Controller
             $pengirim = trim((string) $sppd->pengirim_surat);
             $tglSuratIndo = self::formatIndoDate($sppd->tanggal_surat);
             $nomorSurat = trim((string) ($sppd->nomor_surat ?? ''));
-            $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $perihalSuratClean = rtrim(trim((string) ($sppd->perihal_surat ?? '')), '.');
+            $perihalClean = rtrim(trim((string) $sppd->perihal), '.; ');
+            $perihalSuratClean = rtrim(trim((string) ($sppd->perihal_surat ?? '')), '.; ');
             $dasarPerihal = $perihalSuratClean !== '' ? $perihalSuratClean : $perihalClean;
 
             $isTanpaSurat = self::isTanpaSuratText($pengirim);
 
             if ($isTanpaSurat) {
-                $dasarText = $pengirim;
+                $dasarText = rtrim($pengirim, '.; ').';';
                 $dasarItems = self::parseNumberedDasarItems($pengirim);
             } else {
-                $dasarText = "Surat dari {$pengirim} tanggal {$tglSuratIndo}";
+                $pengirimPrefix = preg_match('/^surat\s+/iu', $pengirim) ? $pengirim : "Surat {$pengirim}";
+                $dasarText = "{$pengirimPrefix} tanggal {$tglSuratIndo}";
                 if ($nomorSurat !== '') {
-                    $dasarText .= " nomor {$nomorSurat}";
+                    $dasarText .= " Nomor {$nomorSurat}";
                 }
                 if ($dasarPerihal !== '') {
                     $dasarText .= " perihal {$dasarPerihal}";
                 }
-                $dasarText .= '.';
+                $dasarText .= ';';
                 $dasarItems = [];
             }
 

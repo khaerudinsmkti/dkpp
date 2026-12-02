@@ -254,7 +254,7 @@
                             @endforeach
                         </table>
                     @else
-                        {{ $sppd['dasar_text'] ?? 'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan.' }}
+                        {{ $sppd['dasar_text'] ?? 'Undang-Undang Nomor 18 Tahun 2012 tentang Pangan;' }}
                     @endif
                 </td>
             </tr>
