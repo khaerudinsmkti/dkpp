@@ -612,20 +612,23 @@ class SuratTugasController extends Controller
         $hariBerangkat = self::formatIndoDayName($berangkat);
         $tglBerangkatIndo = self::formatIndoDate($berangkat);
 
-        $tempatParts = array_values(array_filter([
+        $baseTempatParts = array_values(array_filter([
             rtrim(trim((string) ($suratTugas->nama_tempat ?? '')), ',. '),
             rtrim(trim((string) ($suratTugas->alamat_lengkap ?? '')), ',. '),
-            rtrim(trim((string) ($suratTugas->nama_kecamatan ?? '')), ',. '),
         ], fn (string $p) => $p !== ''));
+        $kecClean = rtrim(trim((string) ($suratTugas->nama_kecamatan ?? '')), ',. ');
 
-        $tempatLengkap = implode(', ', $tempatParts);
+        $tempatLengkap = implode(', ', $baseTempatParts);
+        if ($kecClean !== '') {
+            $tempatLengkap = $tempatLengkap !== '' ? "{$tempatLengkap} {$kecClean}" : $kecClean;
+        }
 
         if ($berangkat->isSameDay($kembali)) {
-            $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat}, tanggal {$tglBerangkatIndo}";
+            $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat} tanggal {$tglBerangkatIndo}";
         } else {
             $hariKembali = self::formatIndoDayName($kembali);
             $tglKembaliIndo = self::formatIndoDate($kembali);
-            $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat} s.d. {$hariKembali}, tanggal {$tglBerangkatIndo} s.d. {$tglKembaliIndo}";
+            $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat} s.d. {$hariKembali} tanggal {$tglBerangkatIndo} s.d. {$tglKembaliIndo}";
         }
 
         if ($tempatLengkap !== '') {

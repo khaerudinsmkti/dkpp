@@ -317,7 +317,7 @@
                         <tr>
                             <td class="u-no">2.</td>
                             <td>
-                                Kegiatan dilaksanakan pada hari {{ $sppd['hari_berangkat'] }}, tanggal {{ $sppd['tanggal_berangkat_indo'] }}, bertempat di {{ $sppd['tempat_desa'] }}, Kecamatan {{ $sppd['nama_kecamatan'] }}.
+                                Kegiatan dilaksanakan pada hari {{ $sppd['hari_berangkat'] }} tanggal {{ $sppd['tanggal_berangkat_indo'] }}, bertempat di {{ $sppd['tempat_desa'] }} Kecamatan {{ $sppd['nama_kecamatan'] }}.
                             </td>
                         </tr>
                         <tr>

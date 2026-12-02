@@ -624,21 +624,21 @@ class SppdLuarKotaController extends Controller
                 [$tujuanClean, $alamatClean],
                 fn (string $p) => $p !== ''
             ));
+            $tempatLengkap = implode(', ', $tempatParts);
             if (
                 $kabKotaClean !== '' &&
                 stripos($tujuanClean, $kabKotaClean) === false &&
                 stripos($alamatClean, $kabKotaClean) === false
             ) {
-                $tempatParts[] = $kabKotaClean;
+                $tempatLengkap = $tempatLengkap !== '' ? "{$tempatLengkap} {$kabKotaClean}" : $kabKotaClean;
             }
-            $tempatLengkap = implode(', ', $tempatParts);
 
             if ($berangkat->isSameDay($kembali)) {
-                $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat}, tanggal {$tglBerangkatIndo}, bertempat di {$tempatLengkap}.";
+                $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat} tanggal {$tglBerangkatIndo}, bertempat di {$tempatLengkap}.";
             } else {
                 $hariKembali = self::formatIndoDayName($kembali);
                 $tglKembaliIndo = self::formatIndoDate($kembali);
-                $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat} s.d. {$hariKembali}, tanggal {$tglBerangkatIndo} s.d. {$tglKembaliIndo}, bertempat di {$tempatLengkap}.";
+                $untukPoin2 = "Kegiatan dilaksanakan pada hari {$hariBerangkat} s.d. {$hariKembali} tanggal {$tglBerangkatIndo} s.d. {$tglKembaliIndo}, bertempat di {$tempatLengkap}.";
             }
 
             // Tanggal SPT: gunakan inputan tanggal_spt jika ada, fallback ke H-1 tanggal berangkat
