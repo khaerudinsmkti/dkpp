@@ -9,6 +9,7 @@ import {
     ChevronUp,
     ClipboardPaste,
     Coins,
+    Edit3,
     FileCheck2,
     FileText,
     FileUp,
@@ -59,6 +60,9 @@ interface SubKegiatanItem {
     nama_kegiatan: string;
     sub_kegiatan: string;
     kode_sub_kegiatan: string;
+    tahun_anggaran?: number;
+    jenis_anggaran?: 'murni' | 'perubahan' | null;
+    nama_program?: string | null;
     is_active: boolean;
 }
 
@@ -149,6 +153,7 @@ interface PageProps {
     pptkList: PejabatItem[];
     kepalaDinasList: PejabatItem[];
     activeTahunAnggaran: number;
+    activeJenisAnggaran?: 'murni' | 'perubahan';
     rekenings: NpdRekeningItem[];
     npds: NpdRecord[];
     sppdDalamKotaBatches: SppdBatchRef[];
@@ -232,6 +237,18 @@ function formatNum(amount: number): string {
     }).format(amount || 0);
 }
 
+function formatThousandsInput(raw: string): string {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function parseDigitsInput(raw: string): string {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.replace(/^0+(?=\d)/, '');
+}
+
 function parseMoney(v: string): number {
     const cleaned = String(v || '').replace(/[^\d.-]/g, '');
     const n = Number(cleaned);
@@ -243,6 +260,7 @@ export default function NpdIndex({
     pptkList = [],
     kepalaDinasList = [],
     activeTahunAnggaran,
+    activeJenisAnggaran,
     rekenings = [],
     npds = [],
     sppdDalamKotaBatches = [],
@@ -262,14 +280,25 @@ export default function NpdIndex({
     // =========================================================================
     const [isFormExpanded, setIsFormExpanded] = useState(false);
     const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+    const [editingNpdId, setEditingNpdId] = useState<number | null>(null);
+
+    const defaultTahunAnggaran = String(
+        subKegiatans[0]?.tahun_anggaran ||
+            activeTahunAnggaran ||
+            new Date().getFullYear()
+    );
+    const resolvedActiveJenisAnggaran: 'murni' | 'perubahan' =
+        activeJenisAnggaran === 'perubahan' ||
+        (!activeJenisAnggaran &&
+            subKegiatans[0]?.jenis_anggaran === 'perubahan')
+            ? 'perubahan'
+            : 'murni';
 
     // Step 1
     const [selectedSubKegiatanId, setSelectedSubKegiatanId] = useState('');
-    const [tahunAnggaran, setTahunAnggaran] = useState(
-        String(activeTahunAnggaran || new Date().getFullYear())
-    );
+    const [tahunAnggaran, setTahunAnggaran] = useState(defaultTahunAnggaran);
     const [jenisAnggaran, setJenisAnggaran] = useState<'murni' | 'perubahan'>(
-        'murni'
+        resolvedActiveJenisAnggaran
     );
     const [namaProgram, setNamaProgram] = useState(
         'PROGRAM PENANGANAN KERAWANAN PANGAN'
@@ -407,7 +436,28 @@ export default function NpdIndex({
 
     const handleSelectSubKegiatan = (subId: string) => {
         setSelectedSubKegiatanId(subId);
-        loadMasterRekeningsToDraft(subId, tahunAnggaran);
+        const skObj = subKegiatans.find((s) => String(s.id) === String(subId));
+        const nextTahun = skObj?.tahun_anggaran
+            ? String(skObj.tahun_anggaran)
+            : tahunAnggaran;
+        const nextJenis: 'murni' | 'perubahan' =
+            skObj?.jenis_anggaran === 'perubahan'
+                ? 'perubahan'
+                : skObj?.jenis_anggaran === 'murni'
+                  ? 'murni'
+                  : jenisAnggaran;
+
+        if (skObj?.tahun_anggaran) {
+            setTahunAnggaran(nextTahun);
+        }
+        if (skObj?.jenis_anggaran) {
+            setJenisAnggaran(nextJenis);
+        }
+        if (skObj?.nama_program) {
+            setNamaProgram(skObj.nama_program);
+        }
+
+        loadMasterRekeningsToDraft(subId, nextTahun, nextJenis);
     };
 
     const draftSummary = useMemo(() => {
@@ -458,8 +508,17 @@ export default function NpdIndex({
                 toast.error('Nama Program wajib diisi.');
                 return;
             }
-            if (draftRows.length === 0) {
-                loadMasterRekeningsToDraft(selectedSubKegiatanId, tahunAnggaran);
+            if (
+                draftRows.length === 0 ||
+                (draftRows.length === 1 &&
+                    draftRows[0]?.npd_rekening_id === null &&
+                    matchingMasterRekenings.length > 0)
+            ) {
+                loadMasterRekeningsToDraft(
+                    selectedSubKegiatanId,
+                    tahunAnggaran,
+                    jenisAnggaran
+                );
             }
             setCurrentStep(2);
             return;
@@ -572,6 +631,73 @@ export default function NpdIndex({
         );
     };
 
+    const handleOpenEditNpd = (npd: NpdRecord) => {
+        setEditingNpdId(npd.id);
+        setSelectedSubKegiatanId(String(npd.sub_kegiatan_id));
+        setTahunAnggaran(String(npd.tahun_anggaran));
+        const matchedSk = subKegiatans.find(
+            (s) => String(s.id) === String(npd.sub_kegiatan_id)
+        );
+        if (matchedSk?.jenis_anggaran) {
+            setJenisAnggaran(matchedSk.jenis_anggaran);
+        }
+        setNamaProgram(
+            npd.nama_program || 'PROGRAM PENANGANAN KERAWANAN PANGAN'
+        );
+        setNomorNpd(npd.nomor_npd || '');
+        setTanggalNpd(npd.tanggal_npd || todayStr);
+        setPptkId(npd.pptk_id ? String(npd.pptk_id) : defaultPptkId);
+        setPenggunaAnggaranId(
+            npd.pengguna_anggaran_id
+                ? String(npd.pengguna_anggaran_id)
+                : defaultPaId
+        );
+        setLinkedDkBatches(npd.linked_sppd_dalam_kota_batches || []);
+        setLinkedLkBatches(npd.linked_sppd_luar_kota_batches || []);
+        setDraftRows(
+            npd.items.map((it, idx) => ({
+                uid: `edit-npd-${npd.id}-${it.id}-${idx}`,
+                npd_rekening_id: it.npd_rekening_id,
+                kode_rekening: it.kode_rekening,
+                uraian: it.uraian,
+                anggaran: String(it.anggaran),
+                akumulasi_sebelumnya: String(it.akumulasi_sebelumnya),
+                pencairan_saat_ini: String(it.pencairan_saat_ini),
+            }))
+        );
+        setPotPpn(String(npd.potongan_ppn || 0));
+        setPotPph21(String(npd.potongan_pph21 || 0));
+        setPotPph22(String(npd.potongan_pph22 || 0));
+        setPotPph23(String(npd.potongan_pph23 || 0));
+        setPotPph42(String(npd.potongan_pph4_2 || 0));
+        setCatatan(npd.catatan || '');
+        setCurrentStep(1);
+        setIsFormExpanded(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        toast.info(
+            `Mode Edit aktif untuk ${npd.nomor_npd || `NPD #${npd.id}`}.`
+        );
+    };
+
+    const handleCancelEditNpd = () => {
+        setEditingNpdId(null);
+        setCurrentStep(1);
+        setIsFormExpanded(false);
+        setSelectedSubKegiatanId('');
+        setTahunAnggaran(defaultTahunAnggaran);
+        setJenisAnggaran(resolvedActiveJenisAnggaran);
+        setNomorNpd('');
+        setDraftRows([]);
+        setLinkedDkBatches([]);
+        setLinkedLkBatches([]);
+        setPotPpn('0');
+        setPotPph21('0');
+        setPotPph22('0');
+        setPotPph23('0');
+        setPotPph42('0');
+        setCatatan('');
+    };
+
     const handleSubmitNpd = (e: React.FormEvent) => {
         e.preventDefault();
         if (draftSummary.hasOverBudget) {
@@ -579,65 +705,83 @@ export default function NpdIndex({
             return;
         }
         setIsSubmitting(true);
-        router.post(
-            '/npd',
-            {
-                nomor_npd: nomorNpd.trim() || null,
-                tanggal_npd: tanggalNpd || null,
-                sub_kegiatan_id: Number(selectedSubKegiatanId),
-                tahun_anggaran: Number(tahunAnggaran),
-                nama_program: namaProgram.trim(),
-                pptk_id: pptkId ? Number(pptkId) : null,
-                pengguna_anggaran_id: penggunaAnggaranId
-                    ? Number(penggunaAnggaranId)
-                    : null,
-                potongan_ppn: parseMoney(potPpn),
-                potongan_pph21: parseMoney(potPph21),
-                potongan_pph22: parseMoney(potPph22),
-                potongan_pph23: parseMoney(potPph23),
-                potongan_pph4_2: parseMoney(potPph42),
-                linked_sppd_dalam_kota_batches: linkedDkBatches,
-                linked_sppd_luar_kota_batches: linkedLkBatches,
-                catatan: catatan.trim() || null,
-                items: draftRows
-                    .filter((r) => r.kode_rekening.trim() !== '')
-                    .map((r) => ({
-                        npd_rekening_id: r.npd_rekening_id,
-                        kode_rekening: r.kode_rekening.trim(),
-                        uraian: r.uraian.trim(),
-                        anggaran: parseMoney(r.anggaran),
-                        akumulasi_sebelumnya: parseMoney(r.akumulasi_sebelumnya),
-                        pencairan_saat_ini: parseMoney(r.pencairan_saat_ini),
-                    })),
-            },
-            {
+
+        const payload = {
+            nomor_npd: nomorNpd.trim() || null,
+            tanggal_npd: tanggalNpd || null,
+            sub_kegiatan_id: Number(selectedSubKegiatanId),
+            tahun_anggaran: Number(tahunAnggaran),
+            nama_program: namaProgram.trim(),
+            pptk_id: pptkId ? Number(pptkId) : null,
+            pengguna_anggaran_id: penggunaAnggaranId
+                ? Number(penggunaAnggaranId)
+                : null,
+            potongan_ppn: parseMoney(potPpn),
+            potongan_pph21: parseMoney(potPph21),
+            potongan_pph22: parseMoney(potPph22),
+            potongan_pph23: parseMoney(potPph23),
+            potongan_pph4_2: parseMoney(potPph42),
+            linked_sppd_dalam_kota_batches: linkedDkBatches,
+            linked_sppd_luar_kota_batches: linkedLkBatches,
+            catatan: catatan.trim() || null,
+            items: draftRows
+                .filter((r) => r.kode_rekening.trim() !== '')
+                .map((r) => ({
+                    npd_rekening_id: r.npd_rekening_id,
+                    kode_rekening: r.kode_rekening.trim(),
+                    uraian: r.uraian.trim(),
+                    anggaran: parseMoney(r.anggaran),
+                    akumulasi_sebelumnya: parseMoney(r.akumulasi_sebelumnya),
+                    pencairan_saat_ini: parseMoney(r.pencairan_saat_ini),
+                })),
+        };
+
+        const onSuccessReset = (msg: string) => {
+            toast.success(msg);
+            setEditingNpdId(null);
+            setCurrentStep(1);
+            setIsFormExpanded(false);
+            setSelectedSubKegiatanId('');
+            setTahunAnggaran(defaultTahunAnggaran);
+            setJenisAnggaran(resolvedActiveJenisAnggaran);
+            setNomorNpd('');
+            setDraftRows([]);
+            setLinkedDkBatches([]);
+            setLinkedLkBatches([]);
+            setPotPpn('0');
+            setPotPph21('0');
+            setPotPph22('0');
+            setPotPph23('0');
+            setPotPph42('0');
+            setCatatan('');
+        };
+
+        const onErrorMsg = (errors: Record<string, string>) => {
+            const first = Object.values(errors)[0];
+            toast.error(
+                typeof first === 'string'
+                    ? first
+                    : 'Gagal menyimpan NPD.'
+            );
+        };
+
+        if (editingNpdId !== null) {
+            router.put(`/npd/${editingNpdId}`, payload, {
                 preserveScroll: true,
-                onSuccess: () => {
-                    toast.success('Nota Pencairan Dana (NPD) berhasil disimpan.');
-                    setCurrentStep(1);
-                    setIsFormExpanded(false);
-                    setNomorNpd('');
-                    setDraftRows([]);
-                    setLinkedDkBatches([]);
-                    setLinkedLkBatches([]);
-                    setPotPpn('0');
-                    setPotPph21('0');
-                    setPotPph22('0');
-                    setPotPph23('0');
-                    setPotPph42('0');
-                    setCatatan('');
-                },
-                onError: (errors) => {
-                    const first = Object.values(errors)[0];
-                    toast.error(
-                        typeof first === 'string'
-                            ? first
-                            : 'Gagal menyimpan NPD.'
-                    );
-                },
+                onSuccess: () =>
+                    onSuccessReset('Nota Pencairan Dana (NPD) berhasil diperbarui.'),
+                onError: onErrorMsg,
                 onFinish: () => setIsSubmitting(false),
-            }
-        );
+            });
+        } else {
+            router.post('/npd', payload, {
+                preserveScroll: true,
+                onSuccess: () =>
+                    onSuccessReset('Nota Pencairan Dana (NPD) berhasil disimpan.'),
+                onError: onErrorMsg,
+                onFinish: () => setIsSubmitting(false),
+            });
+        }
     };
 
     // =========================================================================
@@ -1095,11 +1239,18 @@ export default function NpdIndex({
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <CardTitle className="text-sm font-extrabold text-[#006565] dark:text-teal-300">
-                                            Form Buat Nota Pencairan Dana (NPD)
+                                            {editingNpdId !== null
+                                                ? `Edit Nota Pencairan Dana (${nomorNpd || `NPD #${editingNpdId}`})`
+                                                : 'Form Buat Nota Pencairan Dana (NPD)'}
                                         </CardTitle>
                                         <Badge className="bg-teal-100 text-[10px] font-bold text-[#006565]">
                                             Langkah {currentStep} / 3
                                         </Badge>
+                                        {editingNpdId !== null && (
+                                            <Badge className="bg-amber-100 text-[10px] font-bold text-amber-800">
+                                                Mode Edit
+                                            </Badge>
+                                        )}
                                     </div>
                                     <p className="text-[11px] text-neutral-500">
                                         {isFormExpanded
@@ -1109,32 +1260,48 @@ export default function NpdIndex({
                                 </div>
                             </div>
 
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant={isFormExpanded ? 'outline' : 'default'}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setIsFormExpanded((v) => !v);
-                                }}
-                                className={
-                                    isFormExpanded
-                                        ? 'h-8 gap-1.5 border-teal-300 text-xs font-bold text-[#006565] hover:bg-teal-50'
-                                        : 'h-8 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]'
-                                }
-                            >
-                                {isFormExpanded ? (
-                                    <>
-                                        <ChevronUp className="size-3.5" />
-                                        <span>Minimize Form</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <ChevronDown className="size-3.5" />
-                                        <span>Buat NPD Baru</span>
-                                    </>
+                            <div className="flex items-center gap-2">
+                                {editingNpdId !== null && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleCancelEditNpd();
+                                        }}
+                                        className="border-amber-300 text-xs font-bold text-amber-800 hover:bg-amber-50"
+                                    >
+                                        Batal Edit
+                                    </Button>
                                 )}
-                            </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={isFormExpanded ? 'outline' : 'default'}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setIsFormExpanded((v) => !v);
+                                    }}
+                                    className={
+                                        isFormExpanded
+                                            ? 'h-8 gap-1.5 border-teal-300 text-xs font-bold text-[#006565] hover:bg-teal-50'
+                                            : 'h-8 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]'
+                                    }
+                                >
+                                    {isFormExpanded ? (
+                                        <>
+                                            <ChevronUp className="size-3.5" />
+                                            <span>Minimize Form</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ChevronDown className="size-3.5" />
+                                            <span>Buat NPD Baru</span>
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
                         </div>
 
                         {isFormExpanded && (
@@ -1206,7 +1373,7 @@ export default function NpdIndex({
                                     <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
                                         <div className="min-w-0 space-y-1.5 md:col-span-7">
                                             <Label className="text-xs font-extrabold text-[#006565]">
-                                                1. Pilih Sub Kegiatan *
+                                                1. Pilih Sub Kegiatan (Anggaran Dibuka) *
                                             </Label>
                                             <Select
                                                 value={selectedSubKegiatanId}
@@ -1220,11 +1387,14 @@ export default function NpdIndex({
                                                 <SelectContent>
                                                     {subKegiatans.map((sk) => (
                                                         <SelectItem
-                                                            key={sk.id}
+                                                            key={`${sk.id}-${sk.tahun_anggaran || 'x'}`}
                                                             value={String(sk.id)}
                                                         >
                                                             [{sk.kode_sub_kegiatan}]{' '}
                                                             {sk.sub_kegiatan}
+                                                            {sk.jenis_anggaran
+                                                                ? ` (${sk.jenis_anggaran === 'perubahan' ? 'Perubahan' : 'Murni'} ${sk.tahun_anggaran || ''})`
+                                                                : ''}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>
@@ -1237,22 +1407,9 @@ export default function NpdIndex({
                                             </Label>
                                             <Select
                                                 value={jenisAnggaran}
-                                                onValueChange={(v) => {
-                                                    const next =
-                                                        v === 'perubahan'
-                                                            ? 'perubahan'
-                                                            : 'murni';
-                                                    setJenisAnggaran(next);
-                                                    if (selectedSubKegiatanId) {
-                                                        loadMasterRekeningsToDraft(
-                                                            selectedSubKegiatanId,
-                                                            tahunAnggaran,
-                                                            next
-                                                        );
-                                                    }
-                                                }}
+                                                disabled
                                             >
-                                                <SelectTrigger className="h-10 w-full border-teal-300 bg-white text-xs font-bold">
+                                                <SelectTrigger className="h-10 w-full cursor-not-allowed border-teal-200 bg-neutral-100 text-xs font-bold text-neutral-700 opacity-100">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1470,33 +1627,6 @@ export default function NpdIndex({
                                                         Setup Master Pagu
                                                     </Button>
                                                 )}
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        setDraftRows((prev) => [
-                                                            ...prev,
-                                                            {
-                                                                uid: `npd-m-${Date.now()}`,
-                                                                npd_rekening_id:
-                                                                    null,
-                                                                kode_rekening:
-                                                                    '',
-                                                                uraian: '',
-                                                                anggaran: '0',
-                                                                akumulasi_sebelumnya:
-                                                                    '0',
-                                                                pencairan_saat_ini:
-                                                                    '0',
-                                                            },
-                                                        ])
-                                                    }
-                                                    className="h-8 gap-1 border-teal-300 text-xs font-bold text-[#006565]"
-                                                >
-                                                    <Plus className="size-3.5" />
-                                                    Tambah Baris
-                                                </Button>
                                             </div>
                                         </div>
 
@@ -1525,7 +1655,6 @@ export default function NpdIndex({
                                                         <th className="w-32 px-2 py-2.5 text-right">
                                                             Sisa Pagu
                                                         </th>
-                                                        <th className="w-9 px-1 py-2.5"></th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -1567,32 +1696,10 @@ export default function NpdIndex({
                                                                             value={
                                                                                 row.kode_rekening
                                                                             }
-                                                                            onChange={(
-                                                                                e
-                                                                            ) =>
-                                                                                setDraftRows(
-                                                                                    (
-                                                                                        prev
-                                                                                    ) =>
-                                                                                        prev.map(
-                                                                                            (
-                                                                                                r,
-                                                                                                i
-                                                                                            ) =>
-                                                                                                i ===
-                                                                                                idx
-                                                                                                    ? {
-                                                                                                          ...r,
-                                                                                                          kode_rekening:
-                                                                                                              e
-                                                                                                                  .target
-                                                                                                                  .value,
-                                                                                                      }
-                                                                                                    : r
-                                                                                        )
-                                                                                )
-                                                                            }
-                                                                            className="h-8 font-mono text-[11px]"
+                                                                            readOnly
+                                                                            tabIndex={-1}
+                                                                            title="Dikunci sesuai data anggaran"
+                                                                            className="h-8 cursor-not-allowed bg-neutral-100 font-mono text-[11px] text-neutral-700"
                                                                             placeholder="5.1.02..."
                                                                         />
                                                                     </td>
@@ -1601,80 +1708,53 @@ export default function NpdIndex({
                                                                             value={
                                                                                 row.uraian
                                                                             }
-                                                                            onChange={(
-                                                                                e
-                                                                            ) =>
-                                                                                setDraftRows(
-                                                                                    (
-                                                                                        prev
-                                                                                    ) =>
-                                                                                        prev.map(
-                                                                                            (
-                                                                                                r,
-                                                                                                i
-                                                                                            ) =>
-                                                                                                i ===
-                                                                                                idx
-                                                                                                    ? {
-                                                                                                          ...r,
-                                                                                                          uraian:
-                                                                                                              e
-                                                                                                                  .target
-                                                                                                                  .value,
-                                                                                                      }
-                                                                                                    : r
-                                                                                        )
-                                                                                )
-                                                                            }
-                                                                            className="h-8 text-[11px]"
+                                                                            readOnly
+                                                                            tabIndex={-1}
+                                                                            title="Dikunci sesuai data anggaran"
+                                                                            className="h-8 cursor-not-allowed bg-neutral-100 text-[11px] text-neutral-700"
                                                                             placeholder="Uraian belanja..."
                                                                         />
                                                                     </td>
                                                                     <td className="px-1.5 py-1.5">
                                                                         <Input
-                                                                            type="number"
-                                                                            min={0}
-                                                                            value={
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            value={formatThousandsInput(
                                                                                 row.anggaran
-                                                                            }
-                                                                            onChange={(
+                                                                            )}
+                                                                            readOnly
+                                                                            tabIndex={-1}
+                                                                            title="Dikunci sesuai data anggaran"
+                                                                            onWheel={(
                                                                                 e
                                                                             ) =>
-                                                                                setDraftRows(
-                                                                                    (
-                                                                                        prev
-                                                                                    ) =>
-                                                                                        prev.map(
-                                                                                            (
-                                                                                                r,
-                                                                                                i
-                                                                                            ) =>
-                                                                                                i ===
-                                                                                                idx
-                                                                                                    ? {
-                                                                                                          ...r,
-                                                                                                          anggaran:
-                                                                                                              e
-                                                                                                                  .target
-                                                                                                                  .value,
-                                                                                                      }
-                                                                                                    : r
-                                                                                        )
-                                                                                )
+                                                                                e.currentTarget.blur()
                                                                             }
-                                                                            className="h-8 px-2 text-right font-mono text-[11px]"
+                                                                            className="h-8 cursor-not-allowed bg-neutral-100 px-2 text-right font-mono text-[11px] text-neutral-700"
                                                                         />
                                                                     </td>
                                                                     <td className="px-1.5 py-1.5">
                                                                         <Input
-                                                                            type="number"
-                                                                            min={0}
-                                                                            value={
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            placeholder="0"
+                                                                            value={formatThousandsInput(
                                                                                 row.akumulasi_sebelumnya
+                                                                            )}
+                                                                            onWheel={(
+                                                                                e
+                                                                            ) =>
+                                                                                e.currentTarget.blur()
                                                                             }
                                                                             onChange={(
                                                                                 e
-                                                                            ) =>
+                                                                            ) => {
+                                                                                const val =
+                                                                                    parseDigitsInput(
+                                                                                        e
+                                                                                            .target
+                                                                                            .value
+                                                                                    );
                                                                                 setDraftRows(
                                                                                     (
                                                                                         prev
@@ -1689,27 +1769,37 @@ export default function NpdIndex({
                                                                                                     ? {
                                                                                                           ...r,
                                                                                                           akumulasi_sebelumnya:
-                                                                                                              e
-                                                                                                                  .target
-                                                                                                                  .value,
+                                                                                                              val,
                                                                                                       }
                                                                                                     : r
                                                                                         )
-                                                                                )
-                                                                            }
+                                                                                );
+                                                                            }}
                                                                             className="h-8 bg-neutral-50 px-2 text-right font-mono text-[11px]"
                                                                         />
                                                                     </td>
                                                                     <td className="px-1.5 py-1.5">
                                                                         <Input
-                                                                            type="number"
-                                                                            min={0}
-                                                                            value={
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            placeholder="0"
+                                                                            value={formatThousandsInput(
                                                                                 row.pencairan_saat_ini
+                                                                            )}
+                                                                            onWheel={(
+                                                                                e
+                                                                            ) =>
+                                                                                e.currentTarget.blur()
                                                                             }
                                                                             onChange={(
                                                                                 e
-                                                                            ) =>
+                                                                            ) => {
+                                                                                const val =
+                                                                                    parseDigitsInput(
+                                                                                        e
+                                                                                            .target
+                                                                                            .value
+                                                                                    );
                                                                                 setDraftRows(
                                                                                     (
                                                                                         prev
@@ -1724,14 +1814,12 @@ export default function NpdIndex({
                                                                                                     ? {
                                                                                                           ...r,
                                                                                                           pencairan_saat_ini:
-                                                                                                              e
-                                                                                                                  .target
-                                                                                                                  .value,
+                                                                                                              val,
                                                                                                       }
                                                                                                     : r
                                                                                         )
-                                                                                )
-                                                                            }
+                                                                                );
+                                                                            }}
                                                                             className={`h-8 px-2 text-right font-mono text-[11px] font-bold ${
                                                                                 isOver
                                                                                     ? 'border-rose-500 bg-rose-50 text-rose-700'
@@ -1749,29 +1837,6 @@ export default function NpdIndex({
                                                                         {formatNum(
                                                                             sisa
                                                                         )}
-                                                                    </td>
-                                                                    <td className="px-1 py-1.5 text-center">
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() =>
-                                                                                setDraftRows(
-                                                                                    (
-                                                                                        prev
-                                                                                    ) =>
-                                                                                        prev.filter(
-                                                                                            (
-                                                                                                _,
-                                                                                                i
-                                                                                            ) =>
-                                                                                                i !==
-                                                                                                idx
-                                                                                        )
-                                                                                )
-                                                                            }
-                                                                            className="text-neutral-400 hover:text-rose-600"
-                                                                        >
-                                                                            <Trash2 className="size-3.5" />
-                                                                        </button>
                                                                     </td>
                                                                 </tr>
                                                             );
@@ -1812,7 +1877,6 @@ export default function NpdIndex({
                                                                 draftSummary.totalSisa
                                                             )}
                                                         </td>
-                                                        <td></td>
                                                     </tr>
                                                 </tfoot>
                                             </table>
@@ -1868,15 +1932,24 @@ export default function NpdIndex({
                                                         {p.label}
                                                     </Label>
                                                     <Input
-                                                        type="number"
-                                                        min={0}
-                                                        value={p.val}
+                                                        type="text"
+                                                        inputMode="numeric"
+                                                        placeholder="0"
+                                                        value={formatThousandsInput(
+                                                            p.val
+                                                        )}
+                                                        onWheel={(e) =>
+                                                            e.currentTarget.blur()
+                                                        }
                                                         onChange={(e) =>
                                                             p.set(
-                                                                e.target.value
+                                                                parseDigitsInput(
+                                                                    e.target
+                                                                        .value
+                                                                )
                                                             )
                                                         }
-                                                        className="h-9 bg-white font-mono text-xs"
+                                                        className="h-9 bg-white text-right font-mono text-xs"
                                                     />
                                                 </div>
                                             ))}
@@ -1972,7 +2045,9 @@ export default function NpdIndex({
                                                 <Save className="size-4" />
                                                 {isSubmitting
                                                     ? 'Menyimpan...'
-                                                    : 'Simpan NPD'}
+                                                    : editingNpdId !== null
+                                                      ? 'Simpan Perubahan NPD'
+                                                      : 'Simpan NPD'}
                                             </Button>
                                         )}
                                     </div>
@@ -2237,6 +2312,20 @@ export default function NpdIndex({
                                                                             Preview / Cetak PDF
                                                                         </span>
                                                                     </a>
+                                                                </Button>
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() =>
+                                                                        handleOpenEditNpd(
+                                                                            npd
+                                                                        )
+                                                                    }
+                                                                    className="h-8 gap-1 px-2.5 text-xs font-semibold"
+                                                                    title="Edit NPD"
+                                                                >
+                                                                    <Edit3 className="size-3.5" />
+                                                                    <span>Edit</span>
                                                                 </Button>
                                                                 <Button
                                                                     size="sm"

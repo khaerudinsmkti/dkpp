@@ -272,7 +272,7 @@
             <tr>
                 <td class="col-no">1</td>
                 <td class="col-rek">{{ $noRekening }}</td>
-                <td class="col-uraian">Belanja Perjalanan Dinas Dalam Kota</td>
+                <td class="col-uraian">{{ $uraian ?? 'Belanja Perjalanan Dinas Dalam Kota' }}</td>
                 <td class="col-jumlah">{{ $totalFormatted }}</td>
             </tr>
             <tr class="empty-row">

@@ -595,12 +595,13 @@ class SppdLuarKotaController extends Controller
                 $dasarItems = self::parseNumberedDasarItems($pengirim);
             } else {
                 $pengirimPrefix = preg_match('/^surat\s+/iu', $pengirim) ? $pengirim : "Surat {$pengirim}";
-                $dasarText = "{$pengirimPrefix} tanggal {$tglSuratIndo}";
+                $dasarText = $pengirimPrefix;
                 if ($nomorSurat !== '') {
-                    $dasarText .= " Nomor {$nomorSurat}";
+                    $dasarText .= ", Nomor: {$nomorSurat}";
                 }
+                $dasarText .= ", Tanggal {$tglSuratIndo}";
                 if ($dasarPerihal !== '') {
-                    $dasarText .= " perihal {$dasarPerihal}";
+                    $dasarText .= ", Perihal: {$dasarPerihal}";
                 }
                 $dasarText .= ';';
                 $dasarItems = [];

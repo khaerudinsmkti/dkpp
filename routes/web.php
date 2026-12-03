@@ -605,9 +605,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/sppd-luar-kota/sppd/{sppdLuarKota}', [SppdLuarKotaController::class, 'destroy'])->name('sppd-luar-kota.sppd.destroy');
     Route::delete('/sppd-luar-kota/batch/{batchCode}', [SppdLuarKotaController::class, 'destroyBatch'])->name('sppd-luar-kota.batch.destroy');
 
+    // Modul Cetak dan Mamin (SPTJB)
+    Route::get('/cetak-mamin', [\App\Http\Controllers\CetakMaminController::class, 'index'])->name('cetak-mamin.index');
+    Route::post('/cetak-mamin', [\App\Http\Controllers\CetakMaminController::class, 'store'])->name('cetak-mamin.store');
+    Route::put('/cetak-mamin/{cetakMamin}', [\App\Http\Controllers\CetakMaminController::class, 'update'])->name('cetak-mamin.update');
+    Route::delete('/cetak-mamin/{cetakMamin}', [\App\Http\Controllers\CetakMaminController::class, 'destroy'])->name('cetak-mamin.destroy');
+    Route::get('/cetak-mamin/{cetakMamin}/sptjb-pdf', [\App\Http\Controllers\CetakMaminController::class, 'downloadSptjbPdf'])->name('cetak-mamin.sptjb-pdf');
+
     // Modul Nota Pencairan Dana (NPD)
     Route::get('/npd', [\App\Http\Controllers\NpdController::class, 'index'])->name('npd.index');
     Route::post('/npd', [\App\Http\Controllers\NpdController::class, 'store'])->name('npd.store');
+    Route::put('/npd/{npd}', [\App\Http\Controllers\NpdController::class, 'update'])->name('npd.update');
     Route::get('/npd/{npd}/pdf', [\App\Http\Controllers\NpdController::class, 'downloadPdf'])->name('npd.pdf');
     Route::delete('/npd/{npd}', [\App\Http\Controllers\NpdController::class, 'destroy'])->name('npd.destroy');
     Route::post('/npd/rekening', [\App\Http\Controllers\NpdController::class, 'storeRekening'])->name('npd.rekening.store');

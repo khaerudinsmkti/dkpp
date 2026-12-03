@@ -160,6 +160,18 @@ function formatNumber(val: number): string {
     }).format(val || 0);
 }
 
+function formatThousandsInput(raw: string): string {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function parseDigitsInput(raw: string): string {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.replace(/^0+(?=\d)/, '');
+}
+
 function getXsrfToken(): string {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -1628,28 +1640,28 @@ export default function RealisasiAnggaranIndex({
                                             {dashboardStats.guCount} Rekening
                                         </span>
                                     </div>
-                                    <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                                        <div>
+                                    <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3 sm:gap-2.5">
+                                        <div className="flex items-center justify-between gap-2 sm:block">
                                             <div className="text-[10px] font-bold text-neutral-500 uppercase">
                                                 Total Anggaran
                                             </div>
-                                            <div className="mt-0.5 font-mono text-sm font-extrabold text-neutral-900 dark:text-neutral-100">
+                                            <div className="font-mono text-xs font-extrabold text-neutral-900 sm:mt-0.5 sm:text-sm dark:text-neutral-100">
                                                 {formatRupiah(dashboardStats.guPagu)}
                                             </div>
                                         </div>
-                                        <div>
+                                        <div className="flex items-center justify-between gap-2 sm:block">
                                             <div className="text-[10px] font-bold text-neutral-500 uppercase">
                                                 Pencairan GU
                                             </div>
-                                            <div className="mt-0.5 font-mono text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
+                                            <div className="font-mono text-xs font-extrabold text-emerald-700 sm:mt-0.5 sm:text-sm dark:text-emerald-400">
                                                 {formatRupiah(dashboardStats.guRealisasi)}
                                             </div>
                                         </div>
-                                        <div>
+                                        <div className="flex items-center justify-between gap-2 sm:block">
                                             <div className="text-[10px] font-bold text-neutral-500 uppercase">
                                                 Sisa GU
                                             </div>
-                                            <div className="mt-0.5 font-mono text-sm font-extrabold text-amber-700 dark:text-amber-400">
+                                            <div className="font-mono text-xs font-extrabold text-amber-700 sm:mt-0.5 sm:text-sm dark:text-amber-400">
                                                 {formatRupiah(dashboardStats.guSisa)}
                                             </div>
                                         </div>
@@ -1685,28 +1697,28 @@ export default function RealisasiAnggaranIndex({
                                             {dashboardStats.lsCount} Rekening
                                         </span>
                                     </div>
-                                    <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                                        <div>
+                                    <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3 sm:gap-2.5">
+                                        <div className="flex items-center justify-between gap-2 sm:block">
                                             <div className="text-[10px] font-bold text-neutral-500 uppercase">
                                                 Total Anggaran
                                             </div>
-                                            <div className="mt-0.5 font-mono text-sm font-extrabold text-neutral-900 dark:text-neutral-100">
+                                            <div className="font-mono text-xs font-extrabold text-neutral-900 sm:mt-0.5 sm:text-sm dark:text-neutral-100">
                                                 {formatRupiah(dashboardStats.lsPagu)}
                                             </div>
                                         </div>
-                                        <div>
+                                        <div className="flex items-center justify-between gap-2 sm:block">
                                             <div className="text-[10px] font-bold text-neutral-500 uppercase">
                                                 Pencairan LS
                                             </div>
-                                            <div className="mt-0.5 font-mono text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
+                                            <div className="font-mono text-xs font-extrabold text-emerald-700 sm:mt-0.5 sm:text-sm dark:text-emerald-400">
                                                 {formatRupiah(dashboardStats.lsRealisasi)}
                                             </div>
                                         </div>
-                                        <div>
+                                        <div className="flex items-center justify-between gap-2 sm:block">
                                             <div className="text-[10px] font-bold text-neutral-500 uppercase">
                                                 Sisa LS
                                             </div>
-                                            <div className="mt-0.5 font-mono text-sm font-extrabold text-amber-700 dark:text-amber-400">
+                                            <div className="font-mono text-xs font-extrabold text-amber-700 sm:mt-0.5 sm:text-sm dark:text-amber-400">
                                                 {formatRupiah(dashboardStats.lsSisa)}
                                             </div>
                                         </div>
@@ -2648,19 +2660,23 @@ export default function RealisasiAnggaranIndex({
                                                                             className="border-r p-1"
                                                                         >
                                                                             <Input
-                                                                                type="number"
-                                                                                min={0}
-                                                                                step={1000}
+                                                                                type="text"
+                                                                                inputMode="numeric"
                                                                                 placeholder="0"
-                                                                                value={
+                                                                                value={formatThousandsInput(
                                                                                     akbValues[
                                                                                         rek.id
                                                                                     ]?.[m.num] ?? ''
+                                                                                )}
+                                                                                onWheel={(e) =>
+                                                                                    e.currentTarget.blur()
                                                                                 }
                                                                                 onChange={(e) => {
                                                                                     const val =
-                                                                                        e.target
-                                                                                            .value;
+                                                                                        parseDigitsInput(
+                                                                                            e.target
+                                                                                                .value
+                                                                                        );
                                                                                     setAkbValues(
                                                                                         (prev) => ({
                                                                                             ...prev,
@@ -3167,9 +3183,8 @@ export default function RealisasiAnggaranIndex({
                                                                                 }`}
                                                                             >
                                                                                 <Input
-                                                                                    type="number"
-                                                                                    min={0}
-                                                                                    step={1000}
+                                                                                    type="text"
+                                                                                    inputMode="numeric"
                                                                                     placeholder="0"
                                                                                     disabled={
                                                                                         isLocked
@@ -3179,13 +3194,21 @@ export default function RealisasiAnggaranIndex({
                                                                                             ? 'AKB kumulatif s.d. bulan ini masih 0. Input AKB terlebih dahulu.'
                                                                                             : `Maksimal pencairan bulan ${m.label}: ${formatRupiah(akbCell.avail)}`
                                                                                     }
-                                                                                    value={rawVal}
+                                                                                    value={formatThousandsInput(
+                                                                                        rawVal
+                                                                                    )}
+                                                                                    onWheel={(e) =>
+                                                                                        e.currentTarget.blur()
+                                                                                    }
                                                                                     onChange={(
                                                                                         e
                                                                                     ) => {
                                                                                         const val =
-                                                                                            e.target
-                                                                                                .value;
+                                                                                            parseDigitsInput(
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value
+                                                                                            );
                                                                                         setMatrixValues(
                                                                                             (
                                                                                                 prev

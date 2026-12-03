@@ -16,6 +16,7 @@ import {
     MapPin,
     Package,
     PieChart,
+    Printer,
     Receipt,
     Scale,
     Settings,
@@ -246,6 +247,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         title: 'SPPD Luar Kota',
                         href: '/sppd-luar-kota',
                         icon: Compass,
+                        moduleKey: 'sppd_dalam_kota',
+                    },
+                    {
+                        title: 'Cetak dan Mamin',
+                        href: '/cetak-mamin',
+                        icon: Printer,
                         moduleKey: 'sppd_dalam_kota',
                     },
                     {

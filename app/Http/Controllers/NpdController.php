@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Npd;
 use App\Models\NpdItem;
 use App\Models\NpdRekening;
+use App\Models\RealisasiAnggaranLock;
 use App\Models\RealisasiSubKegiatan;
 use App\Models\SppdDalamKota;
 use App\Models\SppdDpa;
@@ -52,19 +53,138 @@ class NpdController extends Controller
         return $nip;
     }
 
+    /**
+     * Ambil daftar RealisasiSubKegiatan dari Anggaran Murni / Perubahan yang sedang dibuka (tidak dikunci).
+     * Jika pada tahun yang sama Murni dan Perubahan sama-sama tidak dikunci, prioritaskan Perubahan.
+     *
+     * @return array<string, RealisasiSubKegiatan>
+     */
+    private static function getUnlockedRealisasiSubKegiatans(): array
+    {
+        $locks = RealisasiAnggaranLock::all()->keyBy('tahun_anggaran');
+        $rkaSubs = RealisasiSubKegiatan::with(['rekenings'])
+            ->orderByDesc('tahun_anggaran')
+            ->orderBy('kode_sub_kegiatan')
+            ->get();
+
+        $chosen = [];
+        foreach ($rkaSubs as $rka) {
+            $kodeSub = trim((string) $rka->kode_sub_kegiatan);
+            $tahun = (int) $rka->tahun_anggaran;
+            if ($kodeSub === '') {
+                continue;
+            }
+
+            $jenisAnggaran = strtolower((string) ($rka->jenis_anggaran ?? 'murni'));
+            $lock = $locks->get($tahun);
+            $isMurniLocked = (bool) ($lock?->is_murni_locked ?? false);
+            $isPerubahanLocked = (bool) ($lock?->is_perubahan_locked ?? false);
+
+            if ($jenisAnggaran === 'perubahan' && $isPerubahanLocked) {
+                continue;
+            }
+            if ($jenisAnggaran !== 'perubahan' && $isMurniLocked) {
+                continue;
+            }
+
+            $pairKey = "{$kodeSub}|{$tahun}";
+            if (! isset($chosen[$pairKey]) || $jenisAnggaran === 'perubahan') {
+                $chosen[$pairKey] = $rka;
+            }
+        }
+
+        return $chosen;
+    }
+
     public function index(): Response
     {
-        $subKegiatans = SppdSubKegiatan::orderByDesc('is_active')
-            ->orderBy('kode_sub_kegiatan')
-            ->get()
-            ->map(fn (SppdSubKegiatan $sk): array => [
-                'id' => $sk->id,
-                'no_rekening' => $sk->no_rekening,
-                'nama_kegiatan' => $sk->nama_kegiatan,
-                'sub_kegiatan' => $sk->sub_kegiatan,
-                'kode_sub_kegiatan' => $sk->kode_sub_kegiatan,
-                'is_active' => (bool) $sk->is_active,
-            ])->values();
+        $unlockedRkas = self::getUnlockedRealisasiSubKegiatans();
+        $subKegiatans = collect();
+
+        if (! empty($unlockedRkas)) {
+            DB::transaction(function () use ($unlockedRkas, &$subKegiatans): void {
+                foreach ($unlockedRkas as $rka) {
+                    $kode = trim((string) $rka->kode_sub_kegiatan);
+                    if ($kode === '') {
+                        continue;
+                    }
+
+                    $tahun = (int) $rka->tahun_anggaran;
+                    $jenis = strtolower((string) ($rka->jenis_anggaran ?? 'murni')) === 'perubahan'
+                        ? 'perubahan'
+                        : 'murni';
+                    $cleanProgram = $rka->program
+                        ? trim((string) preg_replace('/^[\d.]+\s+/', '', trim($rka->program)))
+                        : null;
+                    $cleanKeg = trim((string) preg_replace('/^[\d.]+\s+/', '', trim((string) ($rka->kegiatan ?: $rka->nama_sub_kegiatan))));
+                    $cleanSub = trim((string) $rka->nama_sub_kegiatan);
+                    $firstRek = $rka->rekenings->first();
+
+                    $sppdSk = SppdSubKegiatan::firstOrCreate(
+                        ['kode_sub_kegiatan' => $kode],
+                        [
+                            'no_rekening' => $firstRek ? trim((string) $firstRek->kode_rekening) : '5.1.02.04.01.0003',
+                            'nama_kegiatan' => $cleanKeg ?: $cleanSub,
+                            'sub_kegiatan' => $cleanSub,
+                            'is_active' => true,
+                        ]
+                    );
+
+                    // Pastikan semua kode rekening dari Anggaran Murni/Perubahan yang terbuka tersinkron ke NpdRekening
+                    $urutan = 1;
+                    foreach ($rka->rekenings as $rrek) {
+                        $kodeRek = trim((string) $rrek->kode_rekening);
+                        if ($kodeRek === '') {
+                            continue;
+                        }
+
+                        NpdRekening::updateOrCreate(
+                            [
+                                'sub_kegiatan_id' => $sppdSk->id,
+                                'tahun_anggaran' => $tahun,
+                                'jenis_anggaran' => $jenis,
+                                'kode_rekening' => $kodeRek,
+                            ],
+                            [
+                                'nama_program' => $cleanProgram ?: 'PROGRAM PENANGANAN KERAWANAN PANGAN',
+                                'uraian' => trim((string) $rrek->uraian),
+                                'anggaran' => (float) $rrek->pagu_anggaran,
+                                'urutan' => $urutan++,
+                            ]
+                        );
+                    }
+
+                    $subKegiatans->push([
+                        'id' => $sppdSk->id,
+                        'no_rekening' => $sppdSk->no_rekening,
+                        'nama_kegiatan' => $cleanKeg ?: $sppdSk->nama_kegiatan,
+                        'sub_kegiatan' => $cleanSub ?: $sppdSk->sub_kegiatan,
+                        'kode_sub_kegiatan' => $kode,
+                        'tahun_anggaran' => $tahun,
+                        'jenis_anggaran' => $jenis,
+                        'nama_program' => $cleanProgram,
+                        'is_active' => true,
+                    ]);
+                }
+            });
+        }
+
+        if ($subKegiatans->isEmpty()) {
+            $subKegiatans = SppdSubKegiatan::orderByDesc('is_active')
+                ->orderBy('kode_sub_kegiatan')
+                ->get()
+                ->map(fn (SppdSubKegiatan $sk): array => [
+                    'id' => $sk->id,
+                    'no_rekening' => $sk->no_rekening,
+                    'nama_kegiatan' => $sk->nama_kegiatan,
+                    'sub_kegiatan' => $sk->sub_kegiatan,
+                    'kode_sub_kegiatan' => $sk->kode_sub_kegiatan,
+                    'tahun_anggaran' => (int) date('Y'),
+                    'jenis_anggaran' => null,
+                    'nama_program' => null,
+                    'is_active' => (bool) $sk->is_active,
+                ])->values();
+        }
 
         $pejabats = SppdPejabat::orderByDesc('is_active')->orderBy('id')->get();
         $formatPejabat = fn (SppdPejabat $pj): array => [
@@ -80,6 +200,15 @@ class NpdController extends Controller
 
         $activeDpa = SppdDpa::where('is_active', true)->orderByDesc('tahun_anggaran')->first();
         $activeTahunAnggaran = (int) ($activeDpa?->tahun_anggaran ?: date('Y'));
+        $activeLock = RealisasiAnggaranLock::where('tahun_anggaran', $activeTahunAnggaran)->first();
+        $isMurniLocked = (bool) ($activeLock?->is_murni_locked ?? false);
+        $isPerubahanLocked = (bool) ($activeLock?->is_perubahan_locked ?? false);
+        $hasPerubahanRka = $subKegiatans->contains(
+            fn ($sk) => ($sk['jenis_anggaran'] ?? null) === 'perubahan'
+        );
+        $activeJenisAnggaran = (! $isPerubahanLocked && ($isMurniLocked || $hasPerubahanRka))
+            ? 'perubahan'
+            : 'murni';
 
         // Hitung akumulasi pencairan yang sudah tersimpan per (sub_kegiatan_id, tahun_anggaran, kode_rekening)
         $npdsAll = Npd::with(['subKegiatan', 'pptk', 'penggunaAnggaran', 'items'])
@@ -221,6 +350,7 @@ class NpdController extends Controller
             'pptkList' => $pejabats->where('tipe', SppdPejabat::TIPE_PPTK)->map($formatPejabat)->values(),
             'kepalaDinasList' => $pejabats->where('tipe', SppdPejabat::TIPE_KEPALA_DINAS)->map($formatPejabat)->values(),
             'activeTahunAnggaran' => $activeTahunAnggaran,
+            'activeJenisAnggaran' => $activeJenisAnggaran,
             'rekenings' => $rekenings,
             'npds' => $npdsFormatted,
             'sppdDalamKotaBatches' => $sppdDalamKotaBatches,
@@ -775,6 +905,130 @@ class NpdController extends Controller
         });
 
         return back()->with('success', 'Nota Pencairan Dana (NPD) berhasil disimpan.');
+    }
+
+    public function update(Request $request, Npd $npd): RedirectResponse
+    {
+        $validated = $request->validate([
+            'nomor_npd' => ['nullable', 'string', 'max:80'],
+            'tanggal_npd' => ['nullable', 'date'],
+            'sub_kegiatan_id' => ['required', 'exists:sppd_sub_kegiatans,id'],
+            'tahun_anggaran' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'nama_program' => ['required', 'string', 'max:255'],
+            'pptk_id' => ['nullable', 'exists:sppd_pejabats,id'],
+            'pengguna_anggaran_id' => ['nullable', 'exists:sppd_pejabats,id'],
+            'potongan_ppn' => ['nullable', 'numeric', 'min:0'],
+            'potongan_pph21' => ['nullable', 'numeric', 'min:0'],
+            'potongan_pph22' => ['nullable', 'numeric', 'min:0'],
+            'potongan_pph23' => ['nullable', 'numeric', 'min:0'],
+            'potongan_pph4_2' => ['nullable', 'numeric', 'min:0'],
+            'linked_sppd_dalam_kota_batches' => ['nullable', 'array'],
+            'linked_sppd_luar_kota_batches' => ['nullable', 'array'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.npd_rekening_id' => ['nullable', 'exists:npd_rekenings,id'],
+            'items.*.kode_rekening' => ['required', 'string', 'max:60'],
+            'items.*.uraian' => ['required', 'string', 'max:255'],
+            'items.*.anggaran' => ['required', 'numeric', 'min:0'],
+            'items.*.akumulasi_sebelumnya' => ['required', 'numeric', 'min:0'],
+            'items.*.pencairan_saat_ini' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        foreach ($validated['items'] as $idx => $row) {
+            $sisa = (float) $row['anggaran'] - (float) $row['akumulasi_sebelumnya'] - (float) $row['pencairan_saat_ini'];
+            if ($sisa < -0.01) {
+                $no = $idx + 1;
+
+                return back()->withErrors([
+                    'items' => "Baris #{$no} ({$row['kode_rekening']}) melebihi sisa pagu anggaran.",
+                ]);
+            }
+        }
+
+        $totalPencairan = collect($validated['items'])->sum(fn ($r) => (float) $r['pencairan_saat_ini']);
+        if ($totalPencairan <= 0) {
+            return back()->withErrors([
+                'items' => 'Minimal satu rekening harus memiliki nominal Pencairan Saat Ini lebih dari 0.',
+            ]);
+        }
+
+        DB::transaction(function () use ($validated, $npd): void {
+            $totalAnggaran = 0.0;
+            $totalAkumulasi = 0.0;
+            $totalPencairan = 0.0;
+            $totalSisa = 0.0;
+
+            foreach ($validated['items'] as $row) {
+                $ang = (float) $row['anggaran'];
+                $akum = (float) $row['akumulasi_sebelumnya'];
+                $cair = (float) $row['pencairan_saat_ini'];
+                $sisa = $ang - $akum - $cair;
+
+                $totalAnggaran += $ang;
+                $totalAkumulasi += $akum;
+                $totalPencairan += $cair;
+                $totalSisa += $sisa;
+            }
+
+            $ppn = (float) ($validated['potongan_ppn'] ?? 0);
+            $pph21 = (float) ($validated['potongan_pph21'] ?? 0);
+            $pph22 = (float) ($validated['potongan_pph22'] ?? 0);
+            $pph23 = (float) ($validated['potongan_pph23'] ?? 0);
+            $pph42 = (float) ($validated['potongan_pph4_2'] ?? 0);
+            $totalPotongan = $ppn + $pph21 + $pph22 + $pph23 + $pph42;
+            $jumlahDibayarkan = max(0.0, $totalPencairan - $totalPotongan);
+
+            $nomorNpd = ! empty($validated['nomor_npd'])
+                ? trim($validated['nomor_npd'])
+                : ($npd->nomor_npd ?: 'NPD-'.str_pad((string) $npd->id, 3, '0', STR_PAD_LEFT).'/'.$validated['tahun_anggaran']);
+
+            $npd->update([
+                'nomor_npd' => $nomorNpd,
+                'tanggal_npd' => $validated['tanggal_npd'] ?? null,
+                'sub_kegiatan_id' => (int) $validated['sub_kegiatan_id'],
+                'tahun_anggaran' => (int) $validated['tahun_anggaran'],
+                'nama_program' => trim($validated['nama_program']),
+                'pptk_id' => $validated['pptk_id'] ?? null,
+                'pengguna_anggaran_id' => $validated['pengguna_anggaran_id'] ?? null,
+                'total_anggaran' => $totalAnggaran,
+                'total_akumulasi_sebelumnya' => $totalAkumulasi,
+                'total_pencairan_saat_ini' => $totalPencairan,
+                'total_sisa' => $totalSisa,
+                'potongan_ppn' => $ppn,
+                'potongan_pph21' => $pph21,
+                'potongan_pph22' => $pph22,
+                'potongan_pph23' => $pph23,
+                'potongan_pph4_2' => $pph42,
+                'total_potongan' => $totalPotongan,
+                'jumlah_dibayarkan' => $jumlahDibayarkan,
+                'linked_sppd_dalam_kota_batches' => array_values(array_unique($validated['linked_sppd_dalam_kota_batches'] ?? [])),
+                'linked_sppd_luar_kota_batches' => array_values(array_unique($validated['linked_sppd_luar_kota_batches'] ?? [])),
+                'catatan' => ! empty($validated['catatan']) ? trim($validated['catatan']) : null,
+            ]);
+
+            $npd->items()->delete();
+
+            $urutan = 1;
+            foreach ($validated['items'] as $row) {
+                $ang = (float) $row['anggaran'];
+                $akum = (float) $row['akumulasi_sebelumnya'];
+                $cair = (float) $row['pencairan_saat_ini'];
+
+                NpdItem::create([
+                    'npd_id' => $npd->id,
+                    'npd_rekening_id' => $row['npd_rekening_id'] ?? null,
+                    'urutan' => $urutan++,
+                    'kode_rekening' => trim($row['kode_rekening']),
+                    'uraian' => trim($row['uraian']),
+                    'anggaran' => $ang,
+                    'akumulasi_sebelumnya' => $akum,
+                    'pencairan_saat_ini' => $cair,
+                    'sisa' => $ang - $akum - $cair,
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Nota Pencairan Dana (NPD) berhasil diperbarui.');
     }
 
     public function destroy(Npd $npd): RedirectResponse
