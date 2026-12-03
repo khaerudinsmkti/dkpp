@@ -938,7 +938,7 @@ export default function PanelHargaIndex({
                                         Kirim Otomatis Harian (Menit Acak WIB)
                                     </CardTitle>
                                     <p className="text-[11px] text-neutral-500">
-                                        Otomatis mengirim data dari tabel <strong>Harga Pangan</strong> ke API Bapanas tiap hari pada menit acak (dengan jeda acak 10–30 detik/pedagang).
+                                        Otomatis mengirim data dari tabel <strong>Harga Pangan</strong> ke API Bapanas tiap hari pada menit acak (dengan jeda adaptif 30 detik–2 menit/pedagang sesuai jumlah komoditi).
                                     </p>
                                 </div>
                             </div>

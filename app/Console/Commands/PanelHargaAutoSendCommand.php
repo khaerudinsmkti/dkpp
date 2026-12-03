@@ -153,6 +153,14 @@ class PanelHargaAutoSendCommand extends Command
                 }
             }
 
+            // Jeda adaptif 30 detik - 2 menit (120 detik) sebelum mengirim pedagang berikutnya,
+            // menyesuaikan jumlah komoditi yang terisi pada pedagang tersebut + variasi acak.
+            if ($idx > 0) {
+                $delaySeconds = self::calculateAdaptiveDelaySeconds($filledCount);
+                $this->line("Menunggu {$delaySeconds} detik sebelum mengirim {$entry->nama_usaha} ({$filledCount} komoditi)...");
+                sleep($delaySeconds);
+            }
+
             $payload = [
                 'id' => array_column(PanelHargaController::MASTER_KOMODITAS, 'id'),
                 'nama' => array_column(PanelHargaController::MASTER_KOMODITAS, 'nama'),
@@ -234,11 +242,6 @@ class PanelHargaAutoSendCommand extends Command
                 'response_body' => $responseBody,
                 'sent_at' => $sentNow,
             ]);
-
-            // Jeda acak 10 - 30 detik antar pedagang agar tidak terdeteksi pola bot
-            if ($idx < $total - 1) {
-                sleep(random_int(10, 30));
-            }
         }
 
         $copyNote = $copiedFromDate ? " (auto-salin dari {$copiedFromDate})" : '';
@@ -255,5 +258,20 @@ class PanelHargaAutoSendCommand extends Command
         $this->info("Selesai! {$summary}. Jadwal berikutnya: {$nextSchedule->format('d M Y H:i')} WIB");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Hitung jeda adaptif 30 - 120 detik (2 menit) per pedagang berdasarkan jumlah komoditi terisi.
+     * Semakin sedikit komoditi -> mendekati 30 detik; semakin banyak komoditi -> mendekati 120 detik.
+     */
+    private static function calculateAdaptiveDelaySeconds(int $filledCount): int
+    {
+        $minSeconds = 30;
+        $maxSeconds = 120;
+        $ratio = min(1.0, max(0.0, ($filledCount - 1) / 14));
+        $baseSeconds = $minSeconds + (int) round($ratio * ($maxSeconds - $minSeconds));
+        $jitter = random_int(-8, 8);
+
+        return max($minSeconds, min($maxSeconds, $baseSeconds + $jitter));
     }
 }
