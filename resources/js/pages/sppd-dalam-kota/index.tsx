@@ -2306,14 +2306,14 @@ export default function SppdDalamKotaIndex({
                 {/* ========================================================= */}
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="flex size-11 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
                             <Briefcase className="size-5" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+                            <h1 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl dark:text-neutral-100">
                                 Modul SPPD Dalam Kota &amp; Master Perjalanan Dinas
                             </h1>
-                            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                            <p className="text-xs text-neutral-500 sm:text-sm dark:text-neutral-400">
                                 Data SPPD dikelompokkan per Batch. Klik baris Batch pada tabel untuk melihat daftar rincian SPPD, serta unduh PDF <strong>SPT</strong> &amp; <strong>SPTJB</strong>.
                             </p>
                         </div>
@@ -2465,7 +2465,7 @@ export default function SppdDalamKotaIndex({
                                         </div>
                                         <div>
                                             <div className="flex items-center gap-2">
-                                                <CardTitle className="text-sm font-extrabold text-[#006565] dark:text-teal-300">
+                                                <CardTitle className="text-sm font-extrabold text-[#006565] sm:text-sm dark:text-teal-300">
                                                     Form Input SPPD Dalam Kota
                                                 </CardTitle>
                                                 <Badge className="bg-teal-100 text-[10px] font-bold text-[#006565] dark:bg-teal-900/60 dark:text-teal-200">
@@ -3660,7 +3660,36 @@ export default function SppdDalamKotaIndex({
                                                 )}
                                             </div>
 
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center justify-end gap-2.5">
+                                                {currentStep === 2 && (
+                                                    <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                                                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                                            Total Uang Saku:
+                                                        </span>
+                                                        <span className="font-mono text-sm font-extrabold text-emerald-800 dark:text-emerald-100">
+                                                            {formatRupiah(
+                                                                batches.reduce(
+                                                                    (bSum, b) =>
+                                                                        bSum +
+                                                                        b.participants.reduce(
+                                                                            (
+                                                                                pSum,
+                                                                                pt
+                                                                            ) =>
+                                                                                pSum +
+                                                                                getTarifInfo(
+                                                                                    pt.pegawai_id,
+                                                                                    pt.nama_kecamatan
+                                                                                )
+                                                                                    .uang_saku,
+                                                                            0
+                                                                        ),
+                                                                    0
+                                                                )
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                )}
                                                 {currentStep < 3 ? (
                                                     <Button
                                                         type="button"
@@ -3702,7 +3731,7 @@ export default function SppdDalamKotaIndex({
                             <CardHeader className="border-b border-neutral-100 pb-4 dark:border-neutral-800">
                                 <div className="flex flex-col gap-3">
                                     <div>
-                                        <CardTitle className="text-base font-extrabold">
+                                        <CardTitle className="text-sm font-extrabold sm:text-base">
                                             Daftar SPPD Dalam Kota Tersimpan ({filteredSppdBatches.length} Batch &bull; {statistics.total_sppd} Data SPPD)
                                         </CardTitle>
                                     </div>

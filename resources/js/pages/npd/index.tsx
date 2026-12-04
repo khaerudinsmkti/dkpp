@@ -1092,14 +1092,14 @@ export default function NpdIndex({
                 {/* HEADER */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <div className="flex size-11 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
                             <Receipt className="size-5" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+                            <h1 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl dark:text-neutral-100">
                                 Nota Pencairan Dana (NPD)
                             </h1>
-                            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                            <p className="text-xs text-neutral-500 sm:text-sm dark:text-neutral-400">
                                 Pengajuan pencairan anggaran otomatis dengan akumulasi pagu, integrasi Batch SPPD, dan cetak PDF presisi.
                             </p>
                         </div>
@@ -1238,7 +1238,7 @@ export default function NpdIndex({
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <CardTitle className="text-sm font-extrabold text-[#006565] dark:text-teal-300">
+                                        <CardTitle className="text-sm font-extrabold text-[#006565] sm:text-sm dark:text-teal-300">
                                             {editingNpdId !== null
                                                 ? `Edit Nota Pencairan Dana (${nomorNpd || `NPD #${editingNpdId}`})`
                                                 : 'Form Buat Nota Pencairan Dana (NPD)'}
@@ -2064,7 +2064,7 @@ export default function NpdIndex({
                     <CardHeader className="border-b border-neutral-100 pb-4 dark:border-neutral-800">
                         <div className="flex flex-col gap-3">
                             <div>
-                                <CardTitle className="text-base font-extrabold">
+                                <CardTitle className="text-sm font-extrabold sm:text-base">
                                     Daftar Nota Pencairan Dana (NPD) Tersimpan (
                                     {filteredNpds.length} Dokumen)
                                 </CardTitle>

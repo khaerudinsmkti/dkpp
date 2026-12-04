@@ -594,7 +594,15 @@ class SppdLuarKotaController extends Controller
                 $dasarText = rtrim($pengirim, '.; ').';';
                 $dasarItems = self::parseNumberedDasarItems($pengirim);
             } else {
-                $pengirimPrefix = preg_match('/^surat\s+/iu', $pengirim) ? $pengirim : "Surat {$pengirim}";
+                if (preg_match('/^surat\s+dari\s+/iu', $pengirim)) {
+                    $pengirimPrefix = $pengirim;
+                } elseif (preg_match('/^surat\s+/iu', $pengirim)) {
+                    $pengirimPrefix = preg_replace('/^surat\s+/iu', 'Surat dari ', $pengirim) ?: $pengirim;
+                } elseif (preg_match('/^dari\s+/iu', $pengirim)) {
+                    $pengirimPrefix = "Surat {$pengirim}";
+                } else {
+                    $pengirimPrefix = "Surat dari {$pengirim}";
+                }
                 $dasarText = $pengirimPrefix;
                 if ($nomorSurat !== '') {
                     $dasarText .= ", Nomor: {$nomorSurat}";
@@ -607,9 +615,8 @@ class SppdLuarKotaController extends Controller
                 $dasarItems = [];
             }
 
-            // Untuk Poin 1: tampilkan langsung perihal/maksud perjalanan tanpa awalan "Menghadiri".
-            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-            $untukPoin1 = ucfirst(trim((string) $cleanedPerihal)).'.';
+            // Untuk Poin 1: ambil langsung dari isian field Perihal / Maksud Perjalanan (Langkah 3).
+            $untukPoin1 = $perihalClean !== '' ? ucfirst($perihalClean).'.' : '-';
 
             // Untuk Poin 2: jadwal & tempat
             $berangkat = Carbon::parse($sppd->tanggal_berangkat);
@@ -795,14 +802,14 @@ class SppdLuarKotaController extends Controller
             ? implode('.', array_slice($kodeParts, 0, 5))
             : $kodeSubKegiatan;
         $noRekening = '5.1.02.04.01.0001';
-        $tahunAnggaran = $dpa?->tahun_anggaran ?: Carbon::parse($first->tanggal_berangkat)->format('Y');
+        $tahunAnggaran = $defaultDpa?->tahun_anggaran ?: ($dpa?->tahun_anggaran ?: date('Y'));
 
         $bulanIndo = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
-        $refDate = Carbon::parse($last->tanggal_berangkat);
+        $refDate = Carbon::parse($last->created_at ?? $first->created_at ?? $last->tanggal_berangkat);
         $bulanTahun = ($bulanIndo[$refDate->month] ?? $refDate->format('F')).' '.$refDate->year;
 
         $kpaNama = mb_strtoupper((string) ($kadin?->nama ?? '-'), 'UTF-8');
@@ -859,14 +866,8 @@ class SppdLuarKotaController extends Controller
         $sk = $first->subKegiatan ?? $defaultSub;
         $dpa = $first->dpa ?? $defaultDpa;
 
-        $totalHarian = (float) $records->sum('total_uang_harian');
-        $totalTransport = (float) $records->sum('total_uang_transport');
-        $totalBiaya = (float) $records->sum('total_biaya');
-
-        $totalHarianFormatted = number_format($totalHarian, 0, ',', '.');
-        $totalTransportFormatted = $totalTransport > 0 ? number_format($totalTransport, 0, ',', '.') : '-';
-        $totalBiayaFormatted = number_format($totalBiaya, 0, ',', '.');
-        $terbilangText = SppdDalamKotaController::formatTerbilangRupiah($totalBiaya);
+        $totalHarian = 0.0;
+        $totalTransport = 0.0;
 
         $tglDpaStr = $dpa?->tanggal_dpa
             ? self::formatIndoDate($dpa->tanggal_dpa)
@@ -887,6 +888,7 @@ class SppdLuarKotaController extends Controller
         $rowNo = 1;
 
         foreach ($records as $sppd) {
+            $lamaHari = max(1, (int) ($sppd->lama_hari ?: 1));
             $tglIndo = self::formatIndoDateRange($sppd->tanggal_berangkat, $sppd->tanggal_kembali);
 
             $rawKabKota = trim((string) ($sppd->kab_kota ?? ''));
@@ -895,8 +897,10 @@ class SppdLuarKotaController extends Controller
             $sppdTransportSum = 0.0;
 
             foreach ($sppd->participants as $pt) {
-                $uh = (float) $pt->uang_harian;
+                $uh = $lamaHari * (float) $pt->uang_harian;
                 $ut = (float) $pt->uang_transport;
+                $totalHarian += $uh;
+                $totalTransport += $ut;
                 $sppdTransportSum += $ut;
 
                 $pangkat = trim((string) $pt->pangkat);
@@ -930,6 +934,12 @@ class SppdLuarKotaController extends Controller
                 $rowNo++;
             }
         }
+
+        $totalBiaya = $totalHarian + $totalTransport;
+        $totalHarianFormatted = number_format($totalHarian, 0, ',', '.');
+        $totalTransportFormatted = $totalTransport > 0 ? number_format($totalTransport, 0, ',', '.') : '-';
+        $totalBiayaFormatted = number_format($totalBiaya, 0, ',', '.');
+        $terbilangText = SppdDalamKotaController::formatTerbilangRupiah($totalBiaya);
 
         $pptkNama = strtoupper($pptk?->nama ?? 'DEDEH SUMIATI, S.IP');
         $pptkNip = self::formatNipSpaced($pptk?->nip ?? '197009192007012009');
@@ -1388,10 +1398,9 @@ class SppdLuarKotaController extends Controller
                 ];
             })->values()->all();
 
-            // Maksud Perjalanan Dinas
-            $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-            $maksudPerjalanan = ucfirst(trim((string) $cleanedPerihal));
+            // Maksud Perjalanan Dinas (sesuai bagian "Untuk" pada PDF SPT)
+            $perihalClean = rtrim(trim((string) $sppd->perihal), '.; ');
+            $maksudPerjalanan = $perihalClean !== '' ? ucfirst($perihalClean) : '-';
 
             // Tempat tujuan lengkap: tujuan, alamat_lengkap, kab_kota (tanpa duplikasi)
             $tujuanClean = rtrim(trim((string) $sppd->tujuan), ',. ');
@@ -1590,9 +1599,9 @@ class SppdLuarKotaController extends Controller
             $rawKabKota = trim((string) ($sppd->kab_kota ?? ''));
             $tempatTujuan = $rawKabKota !== '' ? $rawKabKota : rtrim(trim((string) $sppd->tujuan), ',. ');
 
-            $perihalClean = rtrim(trim((string) $sppd->perihal), '.');
-            $cleanedPerihal = preg_replace('/^menghadiri\s+/iu', '', $perihalClean);
-            $maksudTujuan = ucfirst(trim((string) $cleanedPerihal));
+            // Maksud Tujuan (sesuai bagian "Untuk" pada PDF SPT)
+            $perihalClean = rtrim(trim((string) $sppd->perihal), '.; ');
+            $maksudTujuan = $perihalClean !== '' ? ucfirst($perihalClean) : '-';
 
             return [
                 'tempat_tujuan' => $tempatTujuan,

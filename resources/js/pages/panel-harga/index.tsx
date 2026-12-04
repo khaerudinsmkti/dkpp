@@ -124,6 +124,7 @@ interface PageProps {
     markets?: MarketOption[];
     masterKomoditas: KomoditasMaster[];
     logs: PanelHargaLogItem[];
+    availableLogMonths?: string[];
     statistics: {
         total_logs: number;
         today_count: number;
@@ -150,11 +151,32 @@ function formatRupiah(val: string | number): string {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function formatMonthYearId(ym: string): string {
+    const [y, m] = ym.split('-');
+    const bulan = [
+        'Januari',
+        'Februari',
+        'Maret',
+        'April',
+        'Mei',
+        'Juni',
+        'Juli',
+        'Agustus',
+        'September',
+        'Oktober',
+        'November',
+        'Desember',
+    ];
+    const idx = Number(m) - 1;
+    return `${bulan[idx] || m} ${y}`;
+}
+
 export default function PanelHargaIndex({
     setting,
     markets = [],
     masterKomoditas = [],
     logs: initialLogs = [],
+    availableLogMonths = [],
     statistics: initialStats,
 }: PageProps) {
     // =========================================================================
@@ -757,6 +779,53 @@ export default function PanelHargaIndex({
             onSuccess: () => {
                 toast.success('Riwayat log berhasil dihapus.');
             },
+        });
+    };
+
+    const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
+    const [bulkDeleteMonth, setBulkDeleteMonth] = useState<string>(
+        availableLogMonths[0] || new Date().toISOString().slice(0, 7)
+    );
+    const [bulkDeleteStatus, setBulkDeleteStatus] = useState<
+        'ALL' | 'success' | 'failed'
+    >('ALL');
+    const [isDeletingBulk, setIsDeletingBulk] = useState(false);
+
+    const handleOpenBulkDeleteModal = () => {
+        if (availableLogMonths.length > 0 && !availableLogMonths.includes(bulkDeleteMonth)) {
+            setBulkDeleteMonth(availableLogMonths[0]);
+        }
+        setBulkDeleteStatus('ALL');
+        setBulkDeleteModalOpen(true);
+    };
+
+    const handleConfirmBulkDeleteMonthly = () => {
+        if (!bulkDeleteMonth) {
+            toast.error('Silakan pilih bulan yang akan dihapus.');
+            return;
+        }
+        setIsDeletingBulk(true);
+        router.delete('/panel-harga/logs-bulk/monthly', {
+            data: {
+                month: bulkDeleteMonth,
+                status: bulkDeleteStatus,
+            },
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success(
+                    `Riwayat log bulan ${formatMonthYearId(bulkDeleteMonth)} berhasil dihapus.`
+                );
+                setBulkDeleteModalOpen(false);
+            },
+            onError: (errors) => {
+                const firstErr = Object.values(errors)[0];
+                toast.error(
+                    firstErr
+                        ? String(firstErr)
+                        : 'Gagal menghapus riwayat log bulanan.'
+                );
+            },
+            onFinish: () => setIsDeletingBulk(false),
         });
     };
 
@@ -1791,6 +1860,17 @@ export default function PanelHargaIndex({
                                         className="h-9 pl-9 text-xs"
                                     />
                                 </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleOpenBulkDeleteModal}
+                                    disabled={availableLogMonths.length === 0}
+                                    className="h-9 gap-1.5 border-rose-200 text-xs font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                                >
+                                    <Trash2 className="size-3.5" />
+                                    Hapus Masal Bulanan
+                                </Button>
                             </div>
                         </div>
                     </CardHeader>
@@ -2177,6 +2257,124 @@ export default function PanelHargaIndex({
                                 </div>
                             </div>
                         )}
+                    </DialogContent>
+                </Dialog>
+
+                {/* MODAL HAPUS MASAL BULANAN RIWAYAT LOG */}
+                <Dialog
+                    open={bulkDeleteModalOpen}
+                    onOpenChange={setBulkDeleteModalOpen}
+                >
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-rose-600">
+                                <Trash2 className="size-4" />
+                                Hapus Masal Riwayat Bulanan
+                            </DialogTitle>
+                            <DialogDescription className="text-xs">
+                                Hapus seluruh riwayat log pengiriman Panel Harga pada bulan tertentu secara sekaligus untuk menjaga kerapian data.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-4 py-2">
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold">
+                                    Pilih Bulan &amp; Tahun *
+                                </Label>
+                                {availableLogMonths.length > 0 ? (
+                                    <Select
+                                        value={bulkDeleteMonth}
+                                        onValueChange={setBulkDeleteMonth}
+                                    >
+                                        <SelectTrigger className="h-9 bg-white text-xs dark:bg-neutral-900">
+                                            <SelectValue placeholder="Pilih bulan..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableLogMonths.map((ym) => (
+                                                <SelectItem key={ym} value={ym}>
+                                                    {formatMonthYearId(ym)} ({ym})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                ) : (
+                                    <Input
+                                        type="month"
+                                        value={bulkDeleteMonth}
+                                        onChange={(e) =>
+                                            setBulkDeleteMonth(e.target.value)
+                                        }
+                                        className="h-9 text-xs"
+                                    />
+                                )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold">
+                                    Filter Status Log yang Dihapus
+                                </Label>
+                                <Select
+                                    value={bulkDeleteStatus}
+                                    onValueChange={(v) =>
+                                        setBulkDeleteStatus(
+                                            v as 'ALL' | 'success' | 'failed'
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger className="h-9 bg-white text-xs dark:bg-neutral-900">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">
+                                            Semua Status (Berhasil &amp; Gagal)
+                                        </SelectItem>
+                                        <SelectItem value="failed">
+                                            Hanya Log Gagal
+                                        </SelectItem>
+                                        <SelectItem value="success">
+                                            Hanya Log Berhasil
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="rounded-lg border border-rose-200 bg-rose-50/80 p-3 text-[11px] text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+                                <strong>Perhatian:</strong> Data riwayat log yang sudah dihapus tidak dapat dikembalikan. Pastikan bulan dan filter status yang dipilih sudah sesuai.
+                            </div>
+                        </div>
+
+                        <DialogFooter className="gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setBulkDeleteModalOpen(false)}
+                                disabled={isDeletingBulk}
+                                className="text-xs"
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={handleConfirmBulkDeleteMonthly}
+                                disabled={isDeletingBulk || !bulkDeleteMonth}
+                                className="gap-1.5 text-xs font-bold"
+                            >
+                                {isDeletingBulk ? (
+                                    <>
+                                        <Loader2 className="size-3.5 animate-spin" />
+                                        Menghapus...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 className="size-3.5" />
+                                        Hapus Log Bulan Ini
+                                    </>
+                                )}
+                            </Button>
+                        </DialogFooter>
                     </DialogContent>
                 </Dialog>
             </div>

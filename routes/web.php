@@ -662,6 +662,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/logs/{panelHargaLog}', [\App\Http\Controllers\PanelHargaController::class, 'destroyLog'])
             ->middleware('module.permission:panel_harga,delete')
             ->name('logs.destroy');
+        Route::delete('/logs-bulk/monthly', [\App\Http\Controllers\PanelHargaController::class, 'destroyMonthlyLogs'])
+            ->middleware('module.permission:panel_harga,delete')
+            ->name('logs.destroy-monthly');
     });
 
     // Modul Tabel Harga Pangan Harian (Editable Spreadsheet + Kirim Langsung ke API Bapanas)

@@ -473,7 +473,7 @@ export default function CetakMaminIndex({
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h1 className="text-lg font-extrabold tracking-tight md:text-xl">
+                                    <h1 className="text-base font-extrabold tracking-tight sm:text-lg">
                                         Cetak dan Mamin (SPTJB)
                                     </h1>
                                     <Badge className="bg-white/20 text-[10px] font-bold text-white hover:bg-white/25">
@@ -558,7 +558,7 @@ export default function CetakMaminIndex({
                 {/* FORM INPUT CETAK DAN MAMIN */}
                 <Card className="border-teal-200/80 shadow-xs dark:border-teal-900">
                     <CardHeader className="border-b border-teal-100 bg-teal-50/50 py-3.5 dark:border-teal-900/60 dark:bg-teal-950/30">
-                        <CardTitle className="flex items-center gap-2 text-sm font-extrabold text-[#006565] dark:text-teal-300">
+                        <CardTitle className="flex items-center gap-2 text-sm font-extrabold text-[#006565] sm:text-sm dark:text-teal-300">
                             <Plus className="size-4" />
                             Form Input SPTJB Cetak dan Mamin
                         </CardTitle>
@@ -1014,7 +1014,7 @@ export default function CetakMaminIndex({
                     <CardHeader className="border-b border-neutral-100 pb-4 dark:border-neutral-800">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <CardTitle className="text-base font-extrabold">
+                                <CardTitle className="text-sm font-extrabold sm:text-base">
                                     Daftar SPTJB Cetak dan Mamin Tersimpan
                                 </CardTitle>
                                 <p className="text-xs text-neutral-500">

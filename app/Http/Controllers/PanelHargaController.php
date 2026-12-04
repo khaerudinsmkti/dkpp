@@ -115,6 +115,21 @@ class PanelHargaController extends Controller
             ->map(fn (PanelHargaLog $log) => $this->formatLog($log))
             ->values();
 
+        $availableLogMonths = PanelHargaLog::query()
+            ->select(['sent_at', 'created_at'])
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (PanelHargaLog $row): ?string {
+                $ref = $row->sent_at ?? $row->created_at;
+
+                return $ref ? $ref->copy()->timezone('Asia/Jakarta')->format('Y-m') : null;
+            })
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         $appTz = (string) config('app.timezone', 'UTC');
         $todayStart = now('Asia/Jakarta')->startOfDay()->timezone($appTz);
         $todayEnd = now('Asia/Jakarta')->endOfDay()->timezone($appTz);
@@ -124,6 +139,7 @@ class PanelHargaController extends Controller
             'markets' => $markets,
             'masterKomoditas' => self::MASTER_KOMODITAS,
             'logs' => $logs,
+            'availableLogMonths' => $availableLogMonths,
             'statistics' => [
                 'total_logs' => PanelHargaLog::count(),
                 'today_count' => PanelHargaLog::whereBetween('sent_at', [$todayStart, $todayEnd])->count(),
@@ -625,6 +641,50 @@ class PanelHargaController extends Controller
         $panelHargaLog->delete();
 
         return back()->with('success', 'Riwayat log pengiriman berhasil dihapus.');
+    }
+
+    public function destroyMonthlyLogs(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'status' => ['nullable', 'in:ALL,success,failed'],
+        ], [
+            'month.required' => 'Bulan wajib dipilih.',
+            'month.regex' => 'Format bulan harus YYYY-MM.',
+        ]);
+
+        $appTz = (string) config('app.timezone', 'UTC');
+        $jakartaMonth = Carbon::createFromFormat('Y-m', $validated['month'], 'Asia/Jakarta');
+        $monthStart = $jakartaMonth->copy()->startOfMonth()->timezone($appTz);
+        $monthEnd = $jakartaMonth->copy()->endOfMonth()->timezone($appTz);
+
+        $status = $validated['status'] ?? 'ALL';
+
+        $query = PanelHargaLog::query()->where(function ($q) use ($monthStart, $monthEnd): void {
+            $q->whereBetween('sent_at', [$monthStart, $monthEnd])
+                ->orWhere(function ($sub) use ($monthStart, $monthEnd): void {
+                    $sub->whereNull('sent_at')
+                        ->whereBetween('created_at', [$monthStart, $monthEnd]);
+                });
+        });
+
+        if ($status !== 'ALL') {
+            $query->where('status', $status);
+        }
+
+        $deletedCount = $query->delete();
+        $bulanIndo = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $monthLabel = ($bulanIndo[$jakartaMonth->month] ?? $jakartaMonth->format('F')).' '.$jakartaMonth->year;
+
+        if ($deletedCount === 0) {
+            return back()->with('error', "Tidak ada riwayat log pada bulan {$monthLabel} yang cocok untuk dihapus.");
+        }
+
+        return back()->with('success', "Berhasil menghapus {$deletedCount} riwayat log Panel Harga bulan {$monthLabel}.");
     }
 
     /**

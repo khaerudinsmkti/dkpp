@@ -722,7 +722,6 @@ HTML;
                 $tglSuratIndo = $sppd->tanggal_surat ? self::formatIndoDate($sppd->tanggal_surat) : '-';
                 $nomorSurat = trim((string) ($sppd->nomor_surat ?? ''));
                 $perihalClean = rtrim($perihalSuratRaw, '.; ');
-                $tujuanClean = rtrim(trim((string) ($sppd->tujuan ?? '')), '.; ');
 
                 $pengirimPrefix = preg_match('/^surat\s+/iu', $pengirim) ? $pengirim : "Surat {$pengirim}";
                 $dasarText = $pengirimPrefix;
@@ -730,9 +729,8 @@ HTML;
                     $dasarText .= ", Nomor: {$nomorSurat}";
                 }
                 $dasarText .= ", Tanggal {$tglSuratIndo}";
-                $perihalText = $perihalClean !== '' ? $perihalClean : $tujuanClean;
-                if ($perihalText !== '') {
-                    $dasarText .= ", Perihal: {$perihalText};";
+                if ($perihalClean !== '') {
+                    $dasarText .= ", Perihal: {$perihalClean};";
                 } else {
                     $dasarText .= ';';
                 }
@@ -1379,13 +1377,14 @@ HTML;
         $rows = [];
         foreach ($records as $sppd) {
             $tglIndo = self::formatIndoDate($sppd->tanggal_berangkat);
+            $rawTujuan = trim((string) ($sppd->tujuan ?? ''));
             $rawDesa = trim((string) ($sppd->nama_desa ?? ''));
             $rawKec = trim((string) ($sppd->nama_kecamatan ?? ''));
             $kecLabel = $rawKec !== ''
                 ? (preg_match('/^(kec\.|kecamatan)\s+/i', $rawKec) ? $rawKec : 'Kec. '.$rawKec)
                 : '';
-            $baseLokasi = $rawDesa !== '' ? $rawDesa : trim((string) $sppd->tujuan);
-            if ($baseLokasi !== '' && $kecLabel !== '' && stripos($baseLokasi, $rawKec) === false) {
+            $baseLokasi = $rawDesa !== '' ? $rawDesa : $rawTujuan;
+            if ($baseLokasi !== '' && $kecLabel !== '' && ! preg_match('/\b(kec\.|kecamatan)\b/i', $baseLokasi)) {
                 $tujuanLokasi = "{$baseLokasi}, {$kecLabel}";
             } else {
                 $tujuanLokasi = $baseLokasi !== '' ? $baseLokasi : $kecLabel;
