@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dkpp-pwa-v1';
+const CACHE_NAME = 'dkpp-pwa-v2';
 const STATIC_ASSETS = [
     '/',
     '/manifest.webmanifest',
@@ -79,16 +79,14 @@ self.addEventListener('fetch', (event) => {
                     if (cachedResponse) {
                         return cachedResponse;
                     }
-                    return caches.match('/');
+                    return caches.match('/').then((rootCached) => rootCached || Response.error());
                 });
             })
         );
         return;
     }
 
-    // Default network pass-through
-    event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request))
-    );
+    // Do not intercept Inertia XHR / API GET requests in service worker
+    return;
 });
 

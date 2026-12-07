@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\HargaSilinda;
 use App\Models\SilindaCommodity;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response as HttpClientResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 
@@ -90,110 +92,127 @@ class SilindaSyncService
         $commoditiesFailed = 0;
         $errors = [];
 
-        foreach ($commodityList as $index => $comm) {
-            if ($index > 0) {
-                usleep(120000); // jeda 120ms agar ramah ke server Silinda
+        foreach (array_chunk($commodityList, 5) as $chunkIndex => $chunk) {
+            if ($chunkIndex > 0) {
+                usleep(150000);
             }
 
-            $commId = (int) $comm['id'];
-            $commName = $comm['name'];
-            $unit = $comm['unit'];
-
-            try {
-                $response = Http::withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                    'Accept' => 'application/json, text/plain, */*',
-                    'Origin' => 'https://silinda.jabarprov.go.id',
-                    'Referer' => 'https://silinda.jabarprov.go.id/',
-                ])
-                    ->timeout(20)
-                    ->get(self::API_URL, [
-                        'commodity_id' => $commId,
-                        'location_id' => $locationId,
-                        'span' => 'day',
-                        'type' => 'price',
-                        'begin' => $beginYmd,
-                        'end' => $endYmd,
-                        'limit' => 0,
-                        'location_type' => 'market',
-                        'source' => '-',
-                        'level' => 'all',
-                    ]);
-
-                if (! $response->successful()) {
-                    $commoditiesFailed++;
-                    $errors[] = "{$commName} (ID {$commId}): HTTP {$response->status()}";
-
-                    continue;
-                }
-
-                $json = $response->json();
-                if (! is_array($json) || ($json['status'] ?? '') !== 'ok') {
-                    $commoditiesFailed++;
-                    $errMsg = is_array($json) ? (string) ($json['message'] ?? 'Status bukan ok') : 'Respon tidak valid';
-                    $errors[] = "{$commName} (ID {$commId}): {$errMsg}";
-
-                    continue;
-                }
-
-                $series = $json['data'][0] ?? null;
-                if (! is_array($series)) {
-                    $commoditiesOk++;
-
-                    continue;
-                }
-
-                $apiLegend = trim((string) ($series['legend'] ?? ''));
-                $locationName = $apiLegend !== ''
-                    ? preg_replace('/^Harga\s+/i', '', $apiLegend) ?: self::DEFAULT_LOCATION_NAME
-                    : self::DEFAULT_LOCATION_NAME;
-
-                $apiCommName = trim((string) ($series['commodity_name'] ?? ''));
-                $cleanApiCommName = rtrim($apiCommName, '* ');
-                $finalCommName = $cleanApiCommName !== '' ? $cleanApiCommName : $commName;
-
-                $results = is_array($series['result'] ?? null) ? $series['result'] : [];
-                $now = now();
-
-                foreach ($results as $entry) {
-                    if (! is_array($entry)) {
-                        continue;
-                    }
-                    $dateStr = trim((string) ($entry['date'] ?? ''));
-                    if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) {
-                        continue;
-                    }
-
-                    $priceVal = isset($entry['value']) && is_numeric($entry['value'])
-                        ? (float) $entry['value']
-                        : 0.0;
-
-                    // Khusus Garam (ID 33), harga di Silinda per 1/4 kg sehingga dikalikan 4 menjadi harga per Kg.
-                    if ($commId === 33 && $priceVal > 0) {
-                        $priceVal *= 4;
-                    }
-
-                    HargaSilinda::updateOrCreate(
-                        [
-                            'location_id' => $locationId,
+            $responses = Http::pool(function (Pool $pool) use ($chunk, $locationId, $beginYmd, $endYmd) {
+                foreach ($chunk as $comm) {
+                    $commId = (int) $comm['id'];
+                    $pool->as((string) $commId)
+                        ->withHeaders([
+                            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                            'Accept' => 'application/json, text/plain, */*',
+                            'Origin' => 'https://silinda.jabarprov.go.id',
+                            'Referer' => 'https://silinda.jabarprov.go.id/',
+                        ])
+                        ->timeout(12)
+                        ->get(self::API_URL, [
                             'commodity_id' => $commId,
-                            'date' => $dateStr,
-                        ],
-                        [
-                            'location_name' => $locationName,
-                            'commodity_name' => $finalCommName,
-                            'unit' => $unit,
-                            'price' => $priceVal,
-                            'synced_at' => $now,
-                        ]
-                    );
-                    $syncedRows++;
+                            'location_id' => $locationId,
+                            'span' => 'day',
+                            'type' => 'price',
+                            'begin' => $beginYmd,
+                            'end' => $endYmd,
+                            'limit' => 0,
+                            'location_type' => 'market',
+                            'source' => '-',
+                            'level' => 'all',
+                        ]);
+                }
+            });
+
+            foreach ($chunk as $comm) {
+                $commId = (int) $comm['id'];
+                $commName = $comm['name'];
+                $unit = $comm['unit'];
+                $response = $responses[(string) $commId] ?? null;
+
+                if ($response instanceof \Throwable) {
+                    $commoditiesFailed++;
+                    $errors[] = "{$commName} (ID {$commId}): {$response->getMessage()}";
+
+                    continue;
                 }
 
-                $commoditiesOk++;
-            } catch (\Throwable $e) {
-                $commoditiesFailed++;
-                $errors[] = "{$commName} (ID {$commId}): {$e->getMessage()}";
+                if (! $response instanceof HttpClientResponse || ! $response->successful()) {
+                    $status = $response instanceof HttpClientResponse ? $response->status() : 'unknown';
+                    $commoditiesFailed++;
+                    $errors[] = "{$commName} (ID {$commId}): HTTP {$status}";
+
+                    continue;
+                }
+
+                try {
+                    $json = $response->json();
+                    if (! is_array($json) || ($json['status'] ?? '') !== 'ok') {
+                        $commoditiesFailed++;
+                        $errMsg = is_array($json) ? (string) ($json['message'] ?? 'Status bukan ok') : 'Respon tidak valid';
+                        $errors[] = "{$commName} (ID {$commId}): {$errMsg}";
+
+                        continue;
+                    }
+
+                    $series = $json['data'][0] ?? null;
+                    if (! is_array($series)) {
+                        $commoditiesOk++;
+
+                        continue;
+                    }
+
+                    $apiLegend = trim((string) ($series['legend'] ?? ''));
+                    $locationName = $apiLegend !== ''
+                        ? preg_replace('/^Harga\s+/i', '', $apiLegend) ?: self::DEFAULT_LOCATION_NAME
+                        : self::DEFAULT_LOCATION_NAME;
+
+                    $apiCommName = trim((string) ($series['commodity_name'] ?? ''));
+                    $cleanApiCommName = rtrim($apiCommName, '* ');
+                    $finalCommName = $cleanApiCommName !== '' ? $cleanApiCommName : $commName;
+
+                    $results = is_array($series['result'] ?? null) ? $series['result'] : [];
+                    $now = now();
+
+                    foreach ($results as $entry) {
+                        if (! is_array($entry)) {
+                            continue;
+                        }
+                        $dateStr = trim((string) ($entry['date'] ?? ''));
+                        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) {
+                            continue;
+                        }
+
+                        $priceVal = isset($entry['value']) && is_numeric($entry['value'])
+                            ? (float) $entry['value']
+                            : 0.0;
+
+                        // Khusus Garam (ID 33), harga di Silinda per 1/4 kg sehingga dikalikan 4 menjadi harga per Kg.
+                        if ($commId === 33 && $priceVal > 0) {
+                            $priceVal *= 4;
+                        }
+
+                        HargaSilinda::updateOrCreate(
+                            [
+                                'location_id' => $locationId,
+                                'commodity_id' => $commId,
+                                'date' => $dateStr,
+                            ],
+                            [
+                                'location_name' => $locationName,
+                                'commodity_name' => $finalCommName,
+                                'unit' => $unit,
+                                'price' => $priceVal,
+                                'synced_at' => $now,
+                            ]
+                        );
+                        $syncedRows++;
+                    }
+
+                    $commoditiesOk++;
+                } catch (\Throwable $e) {
+                    $commoditiesFailed++;
+                    $errors[] = "{$commName} (ID {$commId}): {$e->getMessage()}";
+                }
             }
         }
 
