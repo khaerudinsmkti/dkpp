@@ -88,6 +88,66 @@ function getWibToday(): string {
     }).format(new Date());
 }
 
+function formatFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function compressImageFile(
+    file: File,
+    maxDim = 1280,
+    quality = 0.78
+): Promise<File> {
+    if (!file.type.startsWith('image/')) return file;
+
+    try {
+        const bitmap = await createImageBitmap(file);
+        const { width, height } = bitmap;
+        const scale = Math.min(1, maxDim / Math.max(width, height));
+        const targetW = Math.max(1, Math.round(width * scale));
+        const targetH = Math.max(1, Math.round(height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            bitmap.close();
+            return file;
+        }
+        ctx.drawImage(bitmap, 0, 0, targetW, targetH);
+        bitmap.close();
+
+        const blob = await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob(
+                (b) => {
+                    if (b && b.size > 0) {
+                        resolve(b);
+                    } else {
+                        canvas.toBlob(resolve, 'image/jpeg', quality);
+                    }
+                },
+                'image/webp',
+                quality
+            );
+        });
+
+        if (!blob || (blob.size >= file.size && scale === 1)) {
+            return file;
+        }
+
+        const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+        const baseName = file.name.replace(/\.[^.]+$/, '') || 'gpm-photo';
+        return new File([blob], `${baseName}.${ext}`, {
+            type: blob.type,
+            lastModified: Date.now(),
+        });
+    } catch {
+        return file;
+    }
+}
+
 export default function GpmAdminIndex({
     activities = [],
     sumberDanaOptions = [],
@@ -231,14 +291,26 @@ export default function GpmAdminIndex({
         setModalOpen(true);
     };
 
-    const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const [isCompressingPhotos, setIsCompressingPhotos] = useState(false);
+
+    const handleFilesSelected = async (
+        e: React.ChangeEvent<HTMLInputElement>
+    ) => {
         const files = Array.from(e.target.files || []);
         e.target.value = '';
         if (files.length === 0) return;
 
-        const previews = files.map((f) => URL.createObjectURL(f));
-        setNewFiles((prev) => [...prev, ...files]);
-        setNewFilePreviews((prev) => [...prev, ...previews]);
+        setIsCompressingPhotos(true);
+        try {
+            const compressed = await Promise.all(
+                files.map((f) => compressImageFile(f))
+            );
+            const previews = compressed.map((f) => URL.createObjectURL(f));
+            setNewFiles((prev) => [...prev, ...compressed]);
+            setNewFilePreviews((prev) => [...prev, ...previews]);
+        } finally {
+            setIsCompressingPhotos(false);
+        }
     };
 
     const removeNewFile = (index: number) => {
@@ -924,7 +996,9 @@ export default function GpmAdminIndex({
                                         Klik untuk memilih foto dokumentasi
                                     </span>
                                     <span className="text-[10.5px] text-neutral-500">
-                                        Format JPG, PNG, WEBP (maks. 5 MB/foto, bisa pilih banyak sekaligus)
+                                        {isCompressingPhotos
+                                            ? 'Mengompres foto agar hemat penyimpanan...'
+                                            : 'Format JPG, PNG, WEBP — otomatis dikompres ke WebP (maks. 1280px)'}
                                     </span>
                                     <input
                                         type="file"
@@ -1006,6 +1080,14 @@ export default function GpmAdminIndex({
                                                         alt={`Preview ${idx + 1}`}
                                                         className="h-20 w-full object-cover"
                                                     />
+                                                    {newFiles[idx] && (
+                                                        <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                                                            {formatFileSize(
+                                                                newFiles[idx]
+                                                                    .size
+                                                            )}
+                                                        </span>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() =>
@@ -1033,10 +1115,12 @@ export default function GpmAdminIndex({
                                 </Button>
                                 <Button
                                     type="submit"
-                                    disabled={isSubmitting}
+                                    disabled={
+                                        isSubmitting || isCompressingPhotos
+                                    }
                                     className="bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
                                 >
-                                    {isSubmitting && (
+                                    {(isSubmitting || isCompressingPhotos) && (
                                         <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                                     )}
                                     {editingItem

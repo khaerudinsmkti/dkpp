@@ -7,8 +7,13 @@ use App\Services\IndramayuTerritoryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -227,15 +232,21 @@ class GpmController extends Controller
             'sumber_dana' => ['nullable', 'string', 'max:150'],
             'keterangan' => ['nullable', 'string', 'max:5000'],
             'dokumentasi' => ['nullable', 'array', 'max:15'],
-            'dokumentasi.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'dokumentasi.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
         $storedPaths = [];
         if ($request->hasFile('dokumentasi')) {
-            foreach ($request->file('dokumentasi') as $file) {
-                if ($file && $file->isValid()) {
-                    $storedPaths[] = $file->store('gpm', 'public');
+            foreach (Arr::wrap($request->file('dokumentasi')) as $file) {
+                if (! $file instanceof UploadedFile) {
+                    continue;
                 }
+                if (! $file->isValid()) {
+                    throw ValidationException::withMessages([
+                        'dokumentasi' => 'Upload foto gagal: '.$file->getErrorMessage(),
+                    ]);
+                }
+                $storedPaths[] = $this->storeCompressedPhoto($file);
             }
         }
 
@@ -272,7 +283,7 @@ class GpmController extends Controller
             'removed_photos' => ['nullable', 'array'],
             'removed_photos.*' => ['string'],
             'dokumentasi' => ['nullable', 'array', 'max:15'],
-            'dokumentasi.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'dokumentasi.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
         $currentPaths = is_array($gpm->dokumentasi) ? $gpm->dokumentasi : [];
@@ -288,10 +299,16 @@ class GpmController extends Controller
         }
 
         if ($request->hasFile('dokumentasi')) {
-            foreach ($request->file('dokumentasi') as $file) {
-                if ($file && $file->isValid()) {
-                    $remainingPaths[] = $file->store('gpm', 'public');
+            foreach (Arr::wrap($request->file('dokumentasi')) as $file) {
+                if (! $file instanceof UploadedFile) {
+                    continue;
                 }
+                if (! $file->isValid()) {
+                    throw ValidationException::withMessages([
+                        'dokumentasi' => 'Upload foto gagal: '.$file->getErrorMessage(),
+                    ]);
+                }
+                $remainingPaths[] = $this->storeCompressedPhoto($file);
             }
         }
 
@@ -438,5 +455,136 @@ class GpmController extends Controller
             'Content-Type' => 'application/json',
             'Cache-Control' => 'public, max-age=86400',
         ]);
+    }
+
+    /**
+     * Resize (max 1280px) and compress uploaded GPM photo to WebP (or JPEG fallback)
+     * to minimize disk storage and memory usage.
+     */
+    private function storeCompressedPhoto(UploadedFile $file): string
+    {
+        $disk = Storage::disk('public');
+        $disk->makeDirectory('gpm');
+
+        $storeOriginal = function () use ($file): string {
+            $stored = $file->store('gpm', 'public');
+            if (! is_string($stored) || $stored === '') {
+                Log::error('GPM photo upload failed: unable to write to public disk.', [
+                    'original_name' => $file->getClientOriginalName(),
+                    'storage_path' => storage_path('app/public/gpm'),
+                ]);
+                throw ValidationException::withMessages([
+                    'dokumentasi' => 'Gagal menyimpan foto ke storage server. Pastikan permission folder storage/app/public/gpm dapat ditulis oleh web server (chown -R www:www storage).',
+                ]);
+            }
+
+            return $stored;
+        };
+
+        if (! extension_loaded('gd')) {
+            return $storeOriginal();
+        }
+
+        $realPath = $file->getRealPath();
+        if (! $realPath || ! is_file($realPath)) {
+            return $storeOriginal();
+        }
+
+        $maxDim = 1280;
+        $mime = strtolower((string) $file->getMimeType());
+        $fileSize = (int) ($file->getSize() ?: 0);
+
+        $info = @getimagesize($realPath);
+        if (
+            $info !== false &&
+            $mime === 'image/webp' &&
+            $info[0] <= $maxDim &&
+            $info[1] <= $maxDim &&
+            $fileSize > 0 &&
+            $fileSize <= 262144
+        ) {
+            return $storeOriginal();
+        }
+
+        $raw = @file_get_contents($realPath);
+        if ($raw === false) {
+            return $storeOriginal();
+        }
+
+        $source = @imagecreatefromstring($raw);
+        if ($source === false) {
+            return $storeOriginal();
+        }
+
+        // Fix smartphone EXIF orientation for JPEG uploads
+        if (in_array($mime, ['image/jpeg', 'image/jpg'], true) && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($realPath);
+            $orientation = (int) ($exif['Orientation'] ?? 1);
+            $rotated = match ($orientation) {
+                3 => @imagerotate($source, 180, 0),
+                6 => @imagerotate($source, -90, 0),
+                8 => @imagerotate($source, 90, 0),
+                default => false,
+            };
+            if ($rotated !== false) {
+                $source = $rotated;
+            }
+        }
+
+        $origW = imagesx($source);
+        $origH = imagesy($source);
+
+        if ($origW <= 0 || $origH <= 0) {
+            return $storeOriginal();
+        }
+
+        $scale = min(1.0, $maxDim / max($origW, $origH));
+        $newW = max(1, (int) round($origW * $scale));
+        $newH = max(1, (int) round($origH * $scale));
+
+        $target = imagecreatetruecolor($newW, $newH);
+        if ($target === false) {
+            return $storeOriginal();
+        }
+
+        $useWebp = function_exists('imagewebp');
+        if ($useWebp) {
+            imagealphablending($target, false);
+            imagesavealpha($target, true);
+            $transparent = imagecolorallocatealpha($target, 0, 0, 0, 127);
+            imagefilledrectangle($target, 0, 0, $newW, $newH, $transparent);
+        } else {
+            $white = imagecolorallocate($target, 255, 255, 255);
+            imagefilledrectangle($target, 0, 0, $newW, $newH, $white);
+        }
+
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+
+        ob_start();
+        $ok = $useWebp
+            ? imagewebp($target, null, 75)
+            : imagejpeg($target, null, 78);
+        $binary = ob_get_clean();
+
+        unset($source, $target);
+
+        if (! $ok || ! is_string($binary) || $binary === '') {
+            return $storeOriginal();
+        }
+
+        $ext = $useWebp ? 'webp' : 'jpg';
+        $relativePath = 'gpm/'.Str::uuid()->toString().'.'.$ext;
+
+        if (! $disk->put($relativePath, $binary)) {
+            Log::error('GPM compressed photo put() failed on public disk.', [
+                'path' => $relativePath,
+                'storage_path' => storage_path('app/public/gpm'),
+            ]);
+            throw ValidationException::withMessages([
+                'dokumentasi' => 'Gagal menyimpan foto ke storage server. Pastikan permission folder storage/app/public/gpm dapat ditulis oleh web server (chown -R www:www storage).',
+            ]);
+        }
+
+        return $relativePath;
     }
 }
