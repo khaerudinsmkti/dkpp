@@ -125,20 +125,30 @@ if ($itemsToPush.Count -eq 0) {
 }
 
 Write-Host "Mengirim $($itemsToPush.Count) baris data ke $VpsUrl/api/silinda-push..."
-$payloadJson = @{
-    token = $Token
-    items = $itemsToPush
-} | ConvertTo-Json -Depth 5 -Compress
+$batchSize = 200
+$totalSynced = 0
 
-$pushResp = Invoke-RestMethod -Uri "$VpsUrl/api/silinda-push" -Method Post -Headers @{
-    "Accept"          = "application/json"
-    "Content-Type"    = "application/json"
-    "X-Silinda-Token" = $Token
-} -Body ([System.Text.Encoding]::UTF8.GetBytes($payloadJson)) -TimeoutSec 30
+for ($i = 0; $i -lt $itemsToPush.Count; $i += $batchSize) {
+    $endIdx = [Math]::Min($i + $batchSize - 1, $itemsToPush.Count - 1)
+    $chunk = @($itemsToPush[$i..$endIdx])
+    $payloadJson = @{
+        token = $Token
+        items = $chunk
+    } | ConvertTo-Json -Depth 5 -Compress
 
-if ($pushResp.ok) {
-    Write-Host "SUKSES: $($pushResp.message)" -ForegroundColor Green
-} else {
-    Write-Error "GAGAL: $($pushResp.message)"
-    exit 1
+    $pushResp = Invoke-RestMethod -Uri "$VpsUrl/api/silinda-push" -Method Post -Headers @{
+        "Accept"          = "application/json"
+        "Content-Type"    = "application/json"
+        "X-Silinda-Token" = $Token
+    } -Body ([System.Text.Encoding]::UTF8.GetBytes($payloadJson)) -TimeoutSec 30
+
+    if ($pushResp.ok) {
+        $totalSynced += [int]$pushResp.synced_rows
+        Write-Host "Batch terkirim: $totalSynced / $($itemsToPush.Count) baris" -ForegroundColor DarkGray
+    } else {
+        Write-Error "GAGAL: $($pushResp.message)"
+        exit 1
+    }
 }
+
+Write-Host "SUKSES: Total $totalSynced baris data ($BeginDate s.d. $EndDate) berhasil disimpan ke VPS." -ForegroundColor Green
