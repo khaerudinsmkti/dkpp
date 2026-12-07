@@ -51,9 +51,12 @@ void createInertiaApp({
 // Register PWA Service Worker
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((error) => {
-            console.warn('[PWA] Service worker registration failed:', error);
-        });
+        navigator.serviceWorker
+            .register('/sw.js', { updateViaCache: 'none' })
+            .then((reg) => reg.update().catch(() => {}))
+            .catch((error) => {
+                console.warn('[PWA] Service worker registration failed:', error);
+            });
     });
 }
 
