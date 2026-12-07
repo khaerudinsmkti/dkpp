@@ -17,3 +17,8 @@ Schedule::command('panel-harga:sync-consumer')
     ->everyMinute()
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping(15);
+
+Schedule::command('silinda:sync-prices --scheduled')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping(15);

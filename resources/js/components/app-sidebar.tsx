@@ -18,6 +18,7 @@ import {
     PieChart,
     Printer,
     Receipt,
+    RefreshCw,
     Scale,
     Settings,
     ShieldAlert,
@@ -142,6 +143,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         title: 'Pengaturan Panel',
                         href: '/panel-harga',
                         icon: Settings,
+                        moduleKey: 'panel_harga',
+                    },
+                    {
+                        title: 'Silinda',
+                        href: '/panel-harga/silinda',
+                        icon: RefreshCw,
                         moduleKey: 'panel_harga',
                     },
                     {

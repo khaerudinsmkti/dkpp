@@ -207,6 +207,8 @@ Route::get('/tv', function (Request $request) {
     ]);
 })->name('tv');
 
+Route::get('/silinda', [\App\Http\Controllers\SilindaPublicController::class, 'index'])->name('silinda.public');
+
 Route::get('/harga-produsen', function (Request $request) {
     $maxRecordedDate = ProducerPrice::max('recorded_date') ?? now()->format('Y-m-d');
     $minRecordedDate = ProducerPrice::min('recorded_date') ?? '2026-01-01';
@@ -358,6 +360,12 @@ Route::get('/api/public-history-data', [ConsumerPriceController::class, 'history
 Route::get('/api/public-history-excel', [ConsumerPriceController::class, 'historyExcel'])->name('public.history-excel');
 Route::get('/api/public-monthly-history-data', [ConsumerPriceController::class, 'monthlyHistoryData'])->name('public.monthly-history-data');
 Route::get('/api/public-monthly-history-excel', [ConsumerPriceController::class, 'monthlyHistoryExcel'])->name('public.monthly-history-excel');
+
+Route::get('/api/silinda-chart-data', [\App\Http\Controllers\SilindaPublicController::class, 'chartData'])->name('public.silinda-chart-data');
+Route::get('/api/silinda-history-data', [\App\Http\Controllers\SilindaPublicController::class, 'historyData'])->name('public.silinda-history-data');
+Route::get('/api/silinda-history-excel', [\App\Http\Controllers\SilindaPublicController::class, 'historyExcel'])->name('public.silinda-history-excel');
+Route::get('/api/silinda-monthly-history-data', [\App\Http\Controllers\SilindaPublicController::class, 'monthlyHistoryData'])->name('public.silinda-monthly-history-data');
+Route::get('/api/silinda-monthly-history-excel', [\App\Http\Controllers\SilindaPublicController::class, 'monthlyHistoryExcel'])->name('public.silinda-monthly-history-excel');
 
 Route::get('/api/public-producer-chart-data', [ProducerPriceController::class, 'chartData'])->name('public.producer-chart-data');
 Route::get('/api/public-producer-history-data', [ProducerPriceController::class, 'historyData'])->name('public.producer-history-data');
@@ -684,6 +692,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/export', [\App\Http\Controllers\HargaPanganController::class, 'exportExcel'])
             ->middleware('module.permission:panel_harga,import_export')
             ->name('export');
+    });
+
+    // Modul Harga Silinda Jabar (Auto-sync harian jam 12:30 WIB dari API Silinda)
+    Route::prefix('panel-harga/silinda')->name('silinda.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SilindaController::class, 'index'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('index');
+        Route::post('/sync', [\App\Http\Controllers\SilindaController::class, 'sync'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('sync');
+        Route::post('/schedule', [\App\Http\Controllers\SilindaController::class, 'updateSchedule'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('schedule.update');
+        Route::post('/commodities', [\App\Http\Controllers\SilindaController::class, 'storeCommodity'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('commodities.store');
+        Route::put('/commodities/{silindaCommodity}', [\App\Http\Controllers\SilindaController::class, 'updateCommodity'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('commodities.update');
+        Route::delete('/commodities/{silindaCommodity}', [\App\Http\Controllers\SilindaController::class, 'destroyCommodity'])
+            ->middleware('module.permission:panel_harga,delete')
+            ->name('commodities.destroy');
     });
 });
 

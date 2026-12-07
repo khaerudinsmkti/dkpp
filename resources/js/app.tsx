@@ -22,7 +22,8 @@ void createInertiaApp({
                 name === 'skpg' ||
                 name === 'cppd' ||
                 name === 'fsva' ||
-                name === 'tv':
+                name === 'tv' ||
+                name === 'silinda-public':
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

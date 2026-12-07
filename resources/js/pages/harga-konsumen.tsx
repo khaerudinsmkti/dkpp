@@ -96,6 +96,14 @@ export interface HargaKonsumenProps {
     isFallback?: boolean;
     hasTodayData?: boolean;
     requestedDate?: string | null;
+    baseRoute?: string;
+    pageTitle?: string;
+    pageDescription?: string;
+    chartEndpoint?: string;
+    historyEndpoint?: string;
+    monthlyHistoryEndpoint?: string;
+    historyExcelEndpoint?: string;
+    monthlyHistoryExcelEndpoint?: string;
 }
 
 // ==============================================================================
@@ -594,6 +602,14 @@ export default function HargaKonsumen({
     isFallback = false,
     hasTodayData = false,
     requestedDate = null,
+    baseRoute = '/harga-konsumen',
+    pageTitle = 'Harga Konsumen 25 Komoditi - DKPP Indramayu',
+    pageDescription = 'Pemantauan harga konsumen 25 komoditas pangan pokok harian di pasar eceran Kabupaten Indramayu.',
+    chartEndpoint = '/api/public-chart-data',
+    historyEndpoint = '/api/public-history-data',
+    monthlyHistoryEndpoint = '/api/public-monthly-history-data',
+    historyExcelEndpoint = '/api/public-history-excel',
+    monthlyHistoryExcelEndpoint = '/api/public-monthly-history-excel',
 }: HargaKonsumenProps = {}) {
 
     // Filter states
@@ -626,7 +642,7 @@ export default function HargaKonsumen({
     const applyFilter = (newMarketId: number, newDate: string) => {
         setIsFiltering(true);
         router.get(
-            '/harga-konsumen',
+            baseRoute,
             {
                 market_id: newMarketId,
                 date: newDate,
@@ -800,7 +816,7 @@ export default function HargaKonsumen({
             params.append('year', String(monthlyYear));
         }
 
-        fetch(`/api/public-chart-data?${params.toString()}`)
+        fetch(`${chartEndpoint}?${params.toString()}`)
             .then((res) => res.json())
             .then((json) => {
                 if (isMounted) {
@@ -1022,7 +1038,7 @@ export default function HargaKonsumen({
             params.append('market_id', String(currentMarketId));
             params.append('year', String(yr));
 
-            const res = await fetch(`/api/public-monthly-history-data?${params.toString()}`);
+            const res = await fetch(`${monthlyHistoryEndpoint}?${params.toString()}`);
             if (!res.ok) throw new Error('Gagal mengambil data rata-rata bulanan');
             const data = await res.json();
 
@@ -1069,7 +1085,7 @@ export default function HargaKonsumen({
                 if (end) params.append('end_date', end);
             }
 
-            const res = await fetch(`/api/public-history-data?${params.toString()}`);
+            const res = await fetch(`${historyEndpoint}?${params.toString()}`);
             if (!res.ok) throw new Error('Gagal mengambil data historis');
             const data = await res.json();
 
@@ -1247,7 +1263,7 @@ export default function HargaKonsumen({
             params.append('month', String(historySelectedMonth));
             params.append('year', String(historySelectedYear));
         }
-        window.location.href = `/api/public-history-excel?${params.toString()}`;
+        window.location.href = `${historyExcelEndpoint}?${params.toString()}`;
     };
 
     const handleDownloadMonthlyHistoryExcel = () => {
@@ -1255,7 +1271,7 @@ export default function HargaKonsumen({
             market_id: String(currentMarketId),
             year: String(monthlyHistYear),
         });
-        window.location.href = `/api/public-monthly-history-excel?${params.toString()}`;
+        window.location.href = `${monthlyHistoryExcelEndpoint}?${params.toString()}`;
     };
 
     // Helper untuk menghitung Standar Deviasi (STDEV) dan Coefficient of Variation (CV %)
@@ -2047,7 +2063,7 @@ export default function HargaKonsumen({
         text += `🔴 Di Atas HET (>10%)\n`;
         text += `⚪ Komoditas Non-HET\n\n`;
         text += `🌐 *Portal Informasi Pangan:*\n`;
-        text += `${typeof window !== 'undefined' ? window.location.origin : ''}/harga-konsumen?market_id=${currentMarketId}&date=${row.date}\n`;
+        text += `${typeof window !== 'undefined' ? window.location.origin : ''}${baseRoute}?market_id=${currentMarketId}&date=${row.date}\n`;
 
         const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
         window.open(waUrl, '_blank');
@@ -2172,7 +2188,7 @@ export default function HargaKonsumen({
             }
         }
         text += `━━━━━━━━━━━━━━━━━━━━━\n`;
-        text += `🌐 Cek selengkapnya:\n${typeof window !== 'undefined' ? window.location.origin : ''}/harga-konsumen?market_id=${currentMarketId}&date=${currentDate}\n`;
+        text += `🌐 Cek selengkapnya:\n${typeof window !== 'undefined' ? window.location.origin : ''}${baseRoute}?market_id=${currentMarketId}&date=${currentDate}\n`;
         const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
         window.open(waUrl, '_blank');
     };
@@ -2335,10 +2351,10 @@ export default function HargaKonsumen({
     return (
         <>
             <Head>
-                <title>Harga Konsumen 25 Komoditi - DKPP Indramayu</title>
+                <title>{pageTitle}</title>
                 <meta
                     name="description"
-                    content="Pemantauan harga konsumen 25 komoditas pangan pokok harian di pasar eceran Kabupaten Indramayu."
+                    content={pageDescription}
                 />
             </Head>
 
