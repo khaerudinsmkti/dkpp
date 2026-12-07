@@ -907,7 +907,13 @@ class SilindaPublicController extends Controller
 
     private function authorizePushToken(Request $request): ?JsonResponse
     {
-        $provided = trim((string) ($request->header('X-Silinda-Token') ?: $request->bearerToken() ?: ''));
+        $provided = trim((string) (
+            $request->header('X-Silinda-Token')
+            ?: $request->bearerToken()
+            ?: $request->input('token')
+            ?: $request->query('token')
+            ?: ''
+        ));
         $setting = SilindaSetting::getOrCreate();
         $expected = (string) ($setting->push_token ?? '');
 

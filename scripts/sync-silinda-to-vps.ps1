@@ -60,13 +60,6 @@ try {
     Write-Warning "Gagal mengambil daftar komoditas dari VPS, memakai daftar default: $($_.Exception.Message)"
 }
 
-$silindaHeaders = @{
-    "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    "Accept"     = "application/json, text/plain, */*"
-    "Origin"     = "https://silinda.jabarprov.go.id"
-    "Referer"    = "https://silinda.jabarprov.go.id/"
-}
-
 $itemsToPush = @()
 foreach ($c in $commodities) {
     $cid = [int]$c.id
@@ -75,7 +68,20 @@ foreach ($c in $commodities) {
     $url = "https://svc-silinda.jabarprov.go.id/rewrite/v1/public/graphic_data?commodity_id=$cid&location_id=$locationId&span=day&type=price&begin=$BeginDate&end=$EndDate&limit=0&location_type=market&source=-&level=all"
 
     try {
-        $res = Invoke-RestMethod -Uri $url -Method Get -Headers $silindaHeaders -TimeoutSec 15
+        # Gunakan curl.exe bawaan Windows agar TLS fingerprint diterima server Silinda/Cloudflare
+        $rawJson = & curl.exe -sS --max-time 15 `
+            -H "Accept: application/json, text/plain, */*" `
+            -H "Origin: https://silinda.jabarprov.go.id" `
+            -H "Referer: https://silinda.jabarprov.go.id/" `
+            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" `
+            $url
+
+        if ([string]::IsNullOrWhiteSpace($rawJson)) {
+            Write-Warning "Gagal tarik $cname (ID $cid): Respon kosong."
+            continue
+        }
+
+        $res = $rawJson | ConvertFrom-Json
         if ($res.status -eq "ok" -and $res.data.Count -gt 0) {
             $series = $res.data[0]
             $apiCommName = ([string]$series.commodity_name).TrimEnd("*", " ")
@@ -103,6 +109,9 @@ foreach ($c in $commodities) {
                     price          = $priceVal
                 }
             }
+            Write-Host "OK: $finalName (ID $cid)" -ForegroundColor DarkGray
+        } else {
+            Write-Warning "Gagal tarik $cname (ID $cid): Status $($res.status) $($res.message)"
         }
     } catch {
         Write-Warning "Gagal tarik $cname (ID $cid): $($_.Exception.Message)"
@@ -116,7 +125,10 @@ if ($itemsToPush.Count -eq 0) {
 }
 
 Write-Host "Mengirim $($itemsToPush.Count) baris data ke $VpsUrl/api/silinda-push..."
-$payloadJson = @{ items = $itemsToPush } | ConvertTo-Json -Depth 5 -Compress
+$payloadJson = @{
+    token = $Token
+    items = $itemsToPush
+} | ConvertTo-Json -Depth 5 -Compress
 
 $pushResp = Invoke-RestMethod -Uri "$VpsUrl/api/silinda-push" -Method Post -Headers @{
     "Accept"          = "application/json"
