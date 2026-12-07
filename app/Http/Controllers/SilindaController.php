@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -115,6 +116,7 @@ class SilindaController extends Controller
             'scheduleSetting' => [
                 'auto_sync_enabled' => (bool) $setting->auto_sync_enabled,
                 'sync_time' => $setting->sync_time ?: '12:30',
+                'push_token' => $setting->push_token,
                 'last_auto_sync_date' => $setting->last_auto_sync_date?->format('Y-m-d'),
                 'last_auto_sync_status' => $setting->last_auto_sync_status,
                 'last_auto_sync_message' => $setting->last_auto_sync_message,
@@ -157,6 +159,16 @@ class SilindaController extends Controller
             : 'Sinkronisasi otomatis harian Silinda dinonaktifkan.';
 
         return back()->with('success', $msg);
+    }
+
+    public function regenerateToken(): RedirectResponse
+    {
+        $setting = SilindaSetting::getOrCreate();
+        $setting->update([
+            'push_token' => Str::random(48),
+        ]);
+
+        return back()->with('success', 'Token Push Silinda berhasil diperbarui.');
     }
 
     public function sync(Request $request, SilindaSyncService $syncService): RedirectResponse

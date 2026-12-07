@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Commodity;
 use App\Models\HargaSilinda;
 use App\Models\SilindaCommodity;
+use App\Models\SilindaSetting;
 use App\Services\SilindaSyncService;
 use App\Services\SimpleExcelService;
 use Illuminate\Http\JsonResponse;
@@ -901,6 +902,105 @@ class SilindaPublicController extends Controller
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    private function authorizePushToken(Request $request): ?JsonResponse
+    {
+        $provided = trim((string) ($request->header('X-Silinda-Token') ?: $request->bearerToken() ?: ''));
+        $setting = SilindaSetting::getOrCreate();
+        $expected = (string) ($setting->push_token ?? '');
+
+        if ($provided === '' || $expected === '' || ! hash_equals($expected, $provided)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Token sinkronisasi Silinda tidak valid.',
+            ], 401);
+        }
+
+        return null;
+    }
+
+    public function pushCommodities(Request $request): JsonResponse
+    {
+        if ($err = $this->authorizePushToken($request)) {
+            return $err;
+        }
+
+        $items = SilindaCommodity::query()
+            ->where('is_active', true)
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get(['commodity_id', 'name', 'unit']);
+
+        return response()->json([
+            'ok' => true,
+            'location_id' => SilindaSyncService::DEFAULT_LOCATION_ID,
+            'location_name' => SilindaSyncService::DEFAULT_LOCATION_NAME,
+            'commodities' => $items->isNotEmpty()
+                ? $items->map(fn (SilindaCommodity $c) => [
+                    'id' => (int) $c->commodity_id,
+                    'name' => $c->name,
+                    'unit' => $c->unit,
+                ])->values()
+                : SilindaSyncService::COMMODITIES,
+        ]);
+    }
+
+    public function pushFromRemote(Request $request): JsonResponse
+    {
+        if ($err = $this->authorizePushToken($request)) {
+            return $err;
+        }
+
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.location_id' => ['nullable', 'string', 'max:20'],
+            'items.*.location_name' => ['nullable', 'string', 'max:120'],
+            'items.*.commodity_id' => ['required', 'integer', 'min:1'],
+            'items.*.commodity_name' => ['required', 'string', 'max:150'],
+            'items.*.unit' => ['nullable', 'string', 'max:30'],
+            'items.*.date' => ['required', 'date_format:Y-m-d'],
+            'items.*.price' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $now = now();
+        $syncedRows = 0;
+
+        foreach ($validated['items'] as $item) {
+            $locId = trim((string) ($item['location_id'] ?? SilindaSyncService::DEFAULT_LOCATION_ID)) ?: SilindaSyncService::DEFAULT_LOCATION_ID;
+            $locName = trim((string) ($item['location_name'] ?? SilindaSyncService::DEFAULT_LOCATION_NAME)) ?: SilindaSyncService::DEFAULT_LOCATION_NAME;
+
+            HargaSilinda::updateOrCreate(
+                [
+                    'location_id' => $locId,
+                    'commodity_id' => (int) $item['commodity_id'],
+                    'date' => $item['date'],
+                ],
+                [
+                    'location_name' => $locName,
+                    'commodity_name' => trim((string) $item['commodity_name']),
+                    'unit' => trim((string) ($item['unit'] ?? 'Kg')) ?: 'Kg',
+                    'price' => (float) $item['price'],
+                    'synced_at' => $now,
+                ]
+            );
+            $syncedRows++;
+        }
+
+        $todayWib = now('Asia/Jakarta')->toDateString();
+        $setting = SilindaSetting::getOrCreate();
+        $msg = "Berhasil menerima {$syncedRows} data harga Silinda dari sinkronisasi eksternal.";
+        $setting->update([
+            'last_auto_sync_date' => $todayWib,
+            'last_auto_sync_status' => 'success',
+            'last_auto_sync_message' => $msg,
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'synced_rows' => $syncedRows,
+            'message' => $msg,
         ]);
     }
 }

@@ -366,6 +366,8 @@ Route::get('/api/silinda-history-data', [\App\Http\Controllers\SilindaPublicCont
 Route::get('/api/silinda-history-excel', [\App\Http\Controllers\SilindaPublicController::class, 'historyExcel'])->name('public.silinda-history-excel');
 Route::get('/api/silinda-monthly-history-data', [\App\Http\Controllers\SilindaPublicController::class, 'monthlyHistoryData'])->name('public.silinda-monthly-history-data');
 Route::get('/api/silinda-monthly-history-excel', [\App\Http\Controllers\SilindaPublicController::class, 'monthlyHistoryExcel'])->name('public.silinda-monthly-history-excel');
+Route::get('/api/silinda-push/commodities', [\App\Http\Controllers\SilindaPublicController::class, 'pushCommodities'])->name('public.silinda-push.commodities');
+Route::post('/api/silinda-push', [\App\Http\Controllers\SilindaPublicController::class, 'pushFromRemote'])->name('public.silinda-push');
 
 Route::get('/api/public-producer-chart-data', [ProducerPriceController::class, 'chartData'])->name('public.producer-chart-data');
 Route::get('/api/public-producer-history-data', [ProducerPriceController::class, 'historyData'])->name('public.producer-history-data');
@@ -705,6 +707,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/schedule', [\App\Http\Controllers\SilindaController::class, 'updateSchedule'])
             ->middleware('module.permission:panel_harga,update')
             ->name('schedule.update');
+        Route::post('/regenerate-token', [\App\Http\Controllers\SilindaController::class, 'regenerateToken'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('token.regenerate');
         Route::post('/commodities', [\App\Http\Controllers\SilindaController::class, 'storeCommodity'])
             ->middleware('module.permission:panel_harga,create')
             ->name('commodities.store');

@@ -3,6 +3,7 @@ import {
     Calendar,
     CheckCircle2,
     Clock,
+    Copy,
     Database,
     Edit3,
     Image as ImageIcon,
@@ -72,6 +73,7 @@ interface SilindaCommodityItem {
 interface ScheduleSettingInfo {
     auto_sync_enabled: boolean;
     sync_time: string;
+    push_token: string | null;
     last_auto_sync_date: string | null;
     last_auto_sync_status: string | null;
     last_auto_sync_message: string | null;
@@ -137,6 +139,7 @@ export default function SilindaIndex({
         scheduleSetting?.sync_time || '12:30'
     );
     const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+    const [isRegeneratingToken, setIsRegeneratingToken] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [commSearchQuery, setCommSearchQuery] = useState('');
 
@@ -255,6 +258,35 @@ export default function SilindaIndex({
                 onFinish: () => setIsSavingSchedule(false),
             }
         );
+    };
+
+    const handleRegenerateToken = () => {
+        if (
+            !window.confirm(
+                'Buat ulang Token Push Silinda? Token lama di skrip lokal harus diperbarui.'
+            )
+        ) {
+            return;
+        }
+        setIsRegeneratingToken(true);
+        router.post(
+            '/panel-harga/silinda/regenerate-token',
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success('Token Push Silinda berhasil diperbarui.');
+                },
+                onFinish: () => setIsRegeneratingToken(false),
+            }
+        );
+    };
+
+    const handleCopyText = (text: string, label: string) => {
+        if (typeof navigator !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard.writeText(text);
+            toast.success(`${label} berhasil disalin.`);
+        }
     };
 
     const handleCreateImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -682,6 +714,57 @@ export default function SilindaIndex({
                                 </CardContent>
                             </Card>
                         </div>
+
+                        {/* SINKRONISASI PUSH DARI KOMPUTER LOKAL KE VPS */}
+                        <Card className="border-amber-200/80 bg-amber-50/30 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/10">
+                            <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+                                <div className="space-y-1">
+                                    <div className="text-xs font-extrabold text-amber-900 dark:text-amber-200">
+                                        Sinkronisasi via Komputer Lokal / Kantor (Push ke VPS)
+                                    </div>
+                                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                                        Jika IP VPS diblokir Cloudflare Silinda (HTTP 403), jalankan skrip{' '}
+                                        <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] dark:bg-neutral-900">
+                                            scripts/sync-silinda-to-vps.ps1
+                                        </code>{' '}
+                                        dari PC lokal/kantor memakai token berikut:
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Input
+                                        readOnly
+                                        value={scheduleSetting?.push_token || ''}
+                                        className="h-8 w-full bg-white font-mono text-[11px] sm:w-64 dark:bg-neutral-900"
+                                    />
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                            handleCopyText(
+                                                scheduleSetting?.push_token || '',
+                                                'Token Push'
+                                            )
+                                        }
+                                        className="h-8 gap-1 bg-white text-xs font-bold dark:bg-neutral-900"
+                                    >
+                                        <Copy className="size-3.5" />
+                                        Salin Token
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={handleRegenerateToken}
+                                        disabled={isRegeneratingToken}
+                                        className="h-8 gap-1 bg-white text-xs font-bold text-amber-800 dark:bg-neutral-900 dark:text-amber-200"
+                                    >
+                                        <RefreshCw className="size-3.5" />
+                                        Reset Token
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
 
                         {/* TABEL DATA HARGA SILINDA */}
                         <Card className="border-sidebar-border/70 shadow-xs">
