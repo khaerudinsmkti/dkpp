@@ -10,6 +10,7 @@ import {
     Package,
     PieChart,
     ShieldCheck,
+    ShoppingBag,
     Store,
     Wheat,
     X,
@@ -18,7 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { dashboard, login } from '@/routes';
 import PortalBottomBar from './portal-bottom-bar';
 
-export type PortalActivePage = 'ikp' | 'skpg' | 'fsva' | 'cppd' | 'harga-konsumen' | 'harga-produsen' | 'neraca-pangan' | 'pph';
+export type PortalActivePage = 'ikp' | 'skpg' | 'fsva' | 'cppd' | 'harga-konsumen' | 'harga-produsen' | 'gpm' | 'neraca-pangan' | 'pph';
 
 interface PortalNavbarProps {
     activePage: PortalActivePage;
@@ -58,11 +59,13 @@ export default function PortalNavbar({ activePage }: PortalNavbarProps) {
     const isPphActive = activePage === 'pph';
     const isHargaKonsumenActive = activePage === 'harga-konsumen';
     const isHargaProdusenActive = activePage === 'harga-produsen';
+    const isGpmActive = activePage === 'gpm';
     const isOtherActive =
         isSkpgActive ||
         isFsvaActive ||
         isHargaKonsumenActive ||
         isHargaProdusenActive ||
+        isGpmActive ||
         isPphActive;
 
     return (
@@ -432,6 +435,49 @@ export default function PortalNavbar({ activePage }: PortalNavbarProps) {
                                                         </p>
                                                     </div>
                                                 </Link>
+
+                                                {/* Submenu: GPM (Gerakan Pangan Murah) */}
+                                                <Link
+                                                    href="/gpm"
+                                                    onClick={() => setDropdownMenuOpen(false)}
+                                                    className={`group flex items-start gap-3 rounded-xl p-2.5 transition-all ${
+                                                        isGpmActive
+                                                            ? 'bg-gradient-to-r from-teal-50/90 to-emerald-50/40 text-slate-900 border border-teal-500/25 dark:from-teal-950/40 dark:to-emerald-950/20 dark:text-white dark:border-teal-500/30'
+                                                            : 'hover:bg-slate-50 border border-transparent hover:border-slate-200/60 dark:hover:bg-slate-800/80 dark:hover:border-slate-700/60'
+                                                    }`}
+                                                >
+                                                    <div
+                                                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs transition-colors ${
+                                                            isGpmActive
+                                                                ? 'bg-gradient-to-br from-[#006565] to-emerald-700 text-white'
+                                                                : 'bg-teal-100 text-[#006565] group-hover:bg-[#006565] group-hover:text-white dark:bg-slate-800 dark:text-teal-400'
+                                                        }`}
+                                                    >
+                                                        <ShoppingBag className="h-4 w-4" />
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex items-center justify-between">
+                                                            <span
+                                                                className={`text-xs font-bold ${
+                                                                    isGpmActive
+                                                                        ? 'text-[#006565] dark:text-emerald-400'
+                                                                        : 'text-slate-800 group-hover:text-[#006565] dark:text-slate-200 dark:group-hover:text-emerald-400'
+                                                                }`}
+                                                            >
+                                                                GPM (Gerakan Pangan Murah)
+                                                            </span>
+                                                            {isGpmActive && (
+                                                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                                                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                                                                    Aktif
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="mt-0.5 text-[11px] text-slate-500 leading-tight dark:text-slate-400">
+                                                            Peta sebaran, grafik &amp; dokumentasi GPM
+                                                        </p>
+                                                    </div>
+                                                </Link>
                                             </div>
                                         </div>
 
@@ -721,6 +767,27 @@ export default function PortalNavbar({ activePage }: PortalNavbarProps) {
                                             </div>
                                             {isHargaProdusenActive && (
                                                 <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-black text-amber-900 dark:bg-amber-800 dark:text-amber-100">
+                                                    Aktif
+                                                </span>
+                                            )}
+                                        </Link>
+
+                                        {/* Submenu 5: GPM */}
+                                        <Link
+                                            href="/gpm"
+                                            onClick={() => setMobileMenuOpen(false)}
+                                            className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+                                                isGpmActive
+                                                    ? 'text-[#006565] bg-teal-50 border border-teal-500/20 dark:bg-teal-950/50 dark:text-teal-300'
+                                                    : 'text-slate-700 hover:bg-white hover:text-[#006565] dark:text-slate-300 dark:hover:bg-slate-700'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <ShoppingBag className="h-4 w-4 text-[#006565] dark:text-teal-400" />
+                                                <span>GPM</span>
+                                            </div>
+                                            {isGpmActive && (
+                                                <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[10px] font-black text-emerald-900 dark:bg-emerald-800 dark:text-emerald-100">
                                                     Aktif
                                                 </span>
                                             )}

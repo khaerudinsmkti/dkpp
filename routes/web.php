@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FoodBalanceCommodityController;
 use App\Http\Controllers\FoodBalanceController;
 use App\Http\Controllers\FsvaController;
+use App\Http\Controllers\GpmController;
 use App\Http\Controllers\IkpScoreController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\PphFoodGroupController;
@@ -35,6 +36,10 @@ use Inertia\Inertia;
 Route::get('/', function () {
     return redirect()->route('ikp');
 })->name('home');
+
+Route::get('/gpm', [GpmController::class, 'publicIndex'])->name('gpm.public');
+Route::get('/gpm/pdf', [GpmController::class, 'downloadPdf'])->name('gpm.pdf');
+Route::get('/api/gpm/kecamatan-geojson', [GpmController::class, 'kecamatanGeoJson'])->name('gpm.kecamatan-geojson');
 
 Route::redirect('/register', '/login');
 
@@ -719,6 +724,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/commodities/{silindaCommodity}', [\App\Http\Controllers\SilindaController::class, 'destroyCommodity'])
             ->middleware('module.permission:panel_harga,delete')
             ->name('commodities.destroy');
+    });
+
+    // Modul Kelola Gerakan Pangan Murah (GPM)
+    Route::prefix('gpm-admin')->name('gpm.')->group(function () {
+        Route::get('/', [GpmController::class, 'adminIndex'])
+            ->middleware('module.permission:gpm,view')
+            ->name('index');
+        Route::post('/', [GpmController::class, 'store'])
+            ->middleware('module.permission:gpm,create')
+            ->name('store');
+        Route::post('/{gpm}', [GpmController::class, 'update'])
+            ->middleware('module.permission:gpm,update')
+            ->name('update');
+        Route::delete('/{gpm}', [GpmController::class, 'destroy'])
+            ->middleware('module.permission:gpm,delete')
+            ->name('destroy');
     });
 });
 

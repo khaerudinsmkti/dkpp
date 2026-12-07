@@ -23,6 +23,7 @@ import {
     Settings,
     ShieldAlert,
     ShieldCheck,
+    ShoppingBag,
     Store,
     Table2,
     TrendingUp,
@@ -132,6 +133,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         href: producerPricesIndex(),
                         icon: Wheat,
                         moduleKey: 'producer_prices',
+                    },
+                    {
+                        title: 'GPM',
+                        href: '/gpm-admin',
+                        icon: ShoppingBag,
+                        moduleKey: 'gpm',
                     },
                     {
                         title: 'Harga Pangan',

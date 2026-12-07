@@ -118,6 +118,13 @@ class Role extends Model
             'description' => 'Pencatatan harga harian komoditas gabah, beras, dan pangan tingkat produsen',
         ],
         [
+            'key' => 'gpm',
+            'name' => 'Gerakan Pangan Murah (GPM)',
+            'category' => 'Pemantauan Pangan',
+            'route_hint' => '/gpm-admin',
+            'description' => 'Pendataan pelaksanaan Gerakan Pangan Murah (GPM), lokasi koordinat, sumber dana, dan dokumentasi foto',
+        ],
+        [
             'key' => 'food_balances',
             'name' => 'Neraca Pangan Bulanan',
             'category' => 'Pemantauan Pangan',

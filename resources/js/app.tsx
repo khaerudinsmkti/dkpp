@@ -21,6 +21,7 @@ void createInertiaApp({
                 name === 'ikp' ||
                 name === 'skpg' ||
                 name === 'cppd' ||
+                name === 'gpm' ||
                 name === 'fsva' ||
                 name === 'tv' ||
                 name === 'silinda-public':
