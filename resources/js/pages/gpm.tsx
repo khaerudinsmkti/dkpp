@@ -88,6 +88,18 @@ const MONTH_OPTIONS = [
     { value: '12', label: 'Desember' },
 ];
 
+const PERIOD_OPTIONS = [
+    { value: 'ALL', label: 'Semua Periode', start: 1, end: 12 },
+    { value: 'TW1', label: 'Triwulan 1', sub: 'Jan–Mar', start: 1, end: 3 },
+    { value: 'TW2', label: 'Triwulan 2', sub: 'Apr–Jun', start: 4, end: 6 },
+    { value: 'TW3', label: 'Triwulan 3', sub: 'Jul–Sep', start: 7, end: 9 },
+    { value: 'TW4', label: 'Triwulan 4', sub: 'Okt–Des', start: 10, end: 12 },
+    { value: 'S1', label: 'Semester 1', sub: 'Jan–Jun', start: 1, end: 6 },
+    { value: 'S2', label: 'Semester 2', sub: 'Jul–Des', start: 7, end: 12 },
+] as const;
+
+type PeriodFilterValue = (typeof PERIOD_OPTIONS)[number]['value'];
+
 export default function GpmPublicPage({
     selectedYear,
     availableYears = [],
@@ -100,6 +112,7 @@ export default function GpmPublicPage({
         null
     );
     const [kecamatanFilter, setKecamatanFilter] = useState<string>('ALL');
+    const [periodFilter, setPeriodFilter] = useState<PeriodFilterValue>('ALL');
     const [monthFilter, setMonthFilter] = useState<string>('ALL');
     const [sumberDanaFilter, setSumberDanaFilter] = useState<string>('ALL');
     const [searchQuery, setSearchQuery] = useState('');
@@ -119,14 +132,45 @@ export default function GpmPublicPage({
         return Array.from(set).sort();
     }, [activities]);
 
+    const periodCounts = useMemo(() => {
+        const counts: Record<PeriodFilterValue, number> = {
+            ALL: activities.length,
+            TW1: 0,
+            TW2: 0,
+            TW3: 0,
+            TW4: 0,
+            S1: 0,
+            S2: 0,
+        };
+        for (const a of activities) {
+            const m = Number(a.bulan);
+            if (m >= 1 && m <= 3) counts.TW1++;
+            if (m >= 4 && m <= 6) counts.TW2++;
+            if (m >= 7 && m <= 9) counts.TW3++;
+            if (m >= 10 && m <= 12) counts.TW4++;
+            if (m >= 1 && m <= 6) counts.S1++;
+            if (m >= 7 && m <= 12) counts.S2++;
+        }
+        return counts;
+    }, [activities]);
+
     const filteredActivities = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
+        const activePeriod = PERIOD_OPTIONS.find(
+            (p) => p.value === periodFilter
+        );
         return activities.filter((a) => {
             if (
                 kecamatanFilter !== 'ALL' &&
                 a.kecamatan.toUpperCase() !== kecamatanFilter.toUpperCase()
             ) {
                 return false;
+            }
+            if (periodFilter !== 'ALL' && activePeriod) {
+                const m = Number(a.bulan);
+                if (m < activePeriod.start || m > activePeriod.end) {
+                    return false;
+                }
             }
             if (monthFilter !== 'ALL' && String(a.bulan) !== monthFilter) {
                 return false;
@@ -149,6 +193,7 @@ export default function GpmPublicPage({
     }, [
         activities,
         kecamatanFilter,
+        periodFilter,
         monthFilter,
         sumberDanaFilter,
         searchQuery,
@@ -178,6 +223,7 @@ export default function GpmPublicPage({
         const params = new URLSearchParams();
         params.set('year', String(selectedYear));
         if (kecamatanFilter !== 'ALL') params.set('kecamatan', kecamatanFilter);
+        if (periodFilter !== 'ALL') params.set('period', periodFilter);
         if (monthFilter !== 'ALL') params.set('month', monthFilter);
         if (sumberDanaFilter !== 'ALL')
             params.set('sumber_dana', sumberDanaFilter);
@@ -186,6 +232,7 @@ export default function GpmPublicPage({
     }, [
         selectedYear,
         kecamatanFilter,
+        periodFilter,
         monthFilter,
         sumberDanaFilter,
         searchQuery,
@@ -461,6 +508,57 @@ export default function GpmPublicPage({
                                     </Button>
                                 </div>
 
+                                {/* Filter Cepat Triwulanan & Semester */}
+                                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2 dark:border-slate-800 dark:bg-slate-900/60">
+                                    <span className="px-1 text-[11px] font-extrabold text-slate-500 uppercase">
+                                        Periode:
+                                    </span>
+                                    {PERIOD_OPTIONS.map((p) => {
+                                        const isActive =
+                                            periodFilter === p.value;
+                                        const count = periodCounts[p.value];
+                                        return (
+                                            <button
+                                                key={p.value}
+                                                type="button"
+                                                onClick={() => {
+                                                    setPeriodFilter(p.value);
+                                                    if (p.value !== 'ALL') {
+                                                        setMonthFilter('ALL');
+                                                    }
+                                                }}
+                                                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                                    isActive
+                                                        ? 'bg-[#006565] text-white shadow-xs'
+                                                        : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                                                }`}
+                                            >
+                                                <span>{p.label}</span>
+                                                {'sub' in p && (
+                                                    <span
+                                                        className={`text-[10px] font-medium ${
+                                                            isActive
+                                                                ? 'text-teal-100'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        ({p.sub})
+                                                    </span>
+                                                )}
+                                                <span
+                                                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                                        isActive
+                                                            ? 'bg-white/20 text-white'
+                                                            : 'bg-teal-50 text-[#006565] dark:bg-teal-950/60 dark:text-teal-300'
+                                                    }`}
+                                                >
+                                                    {count}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
                                 <div className="flex flex-wrap items-center gap-2">
                                     <div className="w-full sm:w-44">
                                         <Select
@@ -491,7 +589,12 @@ export default function GpmPublicPage({
                                     <div className="w-full sm:w-36">
                                         <Select
                                             value={monthFilter}
-                                            onValueChange={setMonthFilter}
+                                            onValueChange={(val) => {
+                                                setMonthFilter(val);
+                                                if (val !== 'ALL') {
+                                                    setPeriodFilter('ALL');
+                                                }
+                                            }}
                                         >
                                             <SelectTrigger className="h-9 bg-white text-xs dark:bg-slate-900">
                                                 <SelectValue placeholder="Filter Bulan" />

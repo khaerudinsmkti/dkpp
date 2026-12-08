@@ -463,26 +463,42 @@ export default function GpmMap({
         onSelectActivity?.(null);
     };
 
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            const active = document.fullscreenElement === mapCardRef.current;
+            setIsFullscreen(active);
+            setTimeout(() => {
+                mapInstanceRef.current?.invalidateSize();
+            }, 150);
+        };
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => {
+            document.removeEventListener(
+                'fullscreenchange',
+                handleFullscreenChange
+            );
+        };
+    }, []);
+
     const toggleFullscreen = () => {
         if (!document.fullscreenElement && mapCardRef.current) {
             mapCardRef.current.requestFullscreen?.();
-            setIsFullscreen(true);
         } else if (document.fullscreenElement) {
             document.exitFullscreen?.();
-            setIsFullscreen(false);
         }
-        setTimeout(() => {
-            mapInstanceRef.current?.invalidateSize();
-        }, 250);
     };
 
     return (
         <div
             ref={mapCardRef}
-            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            className={`flex flex-col overflow-hidden bg-white shadow-sm dark:bg-slate-900 ${
+                isFullscreen
+                    ? 'h-screen w-screen rounded-none border-0'
+                    : 'rounded-2xl border border-slate-200/90 dark:border-slate-800'
+            }`}
         >
             {/* Map Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/80">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/80">
                 <div className="flex items-center gap-2.5">
                     <div className="flex size-8 items-center justify-center rounded-xl bg-[#006565] text-white">
                         <MapPin className="size-4" />
@@ -617,8 +633,17 @@ export default function GpmMap({
             </div>
 
             {/* Map Canvas */}
-            <div className="relative isolate z-0">
-                <div ref={mapContainerRef} className="z-0 h-[460px] w-full" />
+            <div
+                className={`relative isolate z-0 ${
+                    isFullscreen ? 'min-h-0 flex-1' : ''
+                }`}
+            >
+                <div
+                    ref={mapContainerRef}
+                    className={`z-0 w-full ${
+                        isFullscreen ? 'h-full' : 'h-[460px]'
+                    }`}
+                />
 
                 {/* Legend */}
                 <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[11px] shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90">

@@ -148,6 +148,16 @@ async function compressImageFile(
     }
 }
 
+const ADMIN_PERIOD_OPTIONS = [
+    { value: 'ALL', label: 'Semua Periode', start: 1, end: 12 },
+    { value: 'TW1', label: 'Triwulan 1 (Jan–Mar)', start: 1, end: 3 },
+    { value: 'TW2', label: 'Triwulan 2 (Apr–Jun)', start: 4, end: 6 },
+    { value: 'TW3', label: 'Triwulan 3 (Jul–Sep)', start: 7, end: 9 },
+    { value: 'TW4', label: 'Triwulan 4 (Okt–Des)', start: 10, end: 12 },
+    { value: 'S1', label: 'Semester 1 (Jan–Jun)', start: 1, end: 6 },
+    { value: 'S2', label: 'Semester 2 (Jul–Des)', start: 7, end: 12 },
+] as const;
+
 export default function GpmAdminIndex({
     activities = [],
     sumberDanaOptions = [],
@@ -156,6 +166,7 @@ export default function GpmAdminIndex({
 }: PageProps) {
     // Filter & Pagination
     const [yearFilter, setYearFilter] = useState<string>('ALL');
+    const [periodFilter, setPeriodFilter] = useState<string>('ALL');
     const [kecamatanFilter, setKecamatanFilter] = useState<string>('ALL');
     const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
@@ -192,12 +203,28 @@ export default function GpmAdminIndex({
 
     const filteredActivities = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
+        const activePeriod = ADMIN_PERIOD_OPTIONS.find(
+            (p) => p.value === periodFilter
+        );
         return activities.filter((a) => {
             if (
                 yearFilter !== 'ALL' &&
                 String(a.tanggal_pelaksanaan || '').slice(0, 4) !== yearFilter
             ) {
                 return false;
+            }
+            if (periodFilter !== 'ALL' && activePeriod) {
+                const monthNum = parseInt(
+                    String(a.tanggal_pelaksanaan || '').slice(5, 7),
+                    10
+                );
+                if (
+                    Number.isNaN(monthNum) ||
+                    monthNum < activePeriod.start ||
+                    monthNum > activePeriod.end
+                ) {
+                    return false;
+                }
             }
             if (
                 kecamatanFilter !== 'ALL' &&
@@ -214,7 +241,7 @@ export default function GpmAdminIndex({
                 a.keterangan.toLowerCase().includes(q)
             );
         });
-    }, [activities, yearFilter, kecamatanFilter, searchQuery]);
+    }, [activities, yearFilter, periodFilter, kecamatanFilter, searchQuery]);
 
     useEffect(() => {
         setPage(1);
@@ -382,11 +409,12 @@ export default function GpmAdminIndex({
     const adminPdfUrl = useMemo(() => {
         const params = new URLSearchParams();
         if (yearFilter !== 'ALL') params.set('year', yearFilter);
+        if (periodFilter !== 'ALL') params.set('period', periodFilter);
         if (kecamatanFilter !== 'ALL') params.set('kecamatan', kecamatanFilter);
         if (searchQuery.trim()) params.set('search', searchQuery.trim());
         const qs = params.toString();
         return qs ? `/gpm/pdf?${qs}` : '/gpm/pdf';
-    }, [yearFilter, kecamatanFilter, searchQuery]);
+    }, [yearFilter, periodFilter, kecamatanFilter, searchQuery]);
 
     const handleDelete = (item: GpmAdminItem) => {
         if (
@@ -547,6 +575,30 @@ export default function GpmAdminIndex({
                                             {availableYears.map((yr) => (
                                                 <SelectItem key={yr} value={yr}>
                                                     Tahun {yr}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="w-full sm:w-44">
+                                    <Select
+                                        value={periodFilter}
+                                        onValueChange={(v) => {
+                                            setPeriodFilter(v);
+                                            setPage(1);
+                                        }}
+                                    >
+                                        <SelectTrigger className="h-9 bg-white text-xs dark:bg-neutral-900">
+                                            <SelectValue placeholder="Periode" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {ADMIN_PERIOD_OPTIONS.map((p) => (
+                                                <SelectItem
+                                                    key={p.value}
+                                                    value={p.value}
+                                                >
+                                                    {p.label}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>

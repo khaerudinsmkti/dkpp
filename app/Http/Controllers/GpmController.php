@@ -351,9 +351,19 @@ class GpmController extends Controller
     {
         $year = $request->query('year');
         $kecamatan = trim((string) $request->query('kecamatan', ''));
+        $period = strtoupper(trim((string) $request->query('period', '')));
         $month = trim((string) $request->query('month', ''));
         $sumberDana = trim((string) $request->query('sumber_dana', ''));
         $search = trim((string) $request->query('search', ''));
+
+        $periodRanges = [
+            'TW1' => [1, 3, 'Triwulan 1 (Jan–Mar)'],
+            'TW2' => [4, 6, 'Triwulan 2 (Apr–Jun)'],
+            'TW3' => [7, 9, 'Triwulan 3 (Jul–Sep)'],
+            'TW4' => [10, 12, 'Triwulan 4 (Okt–Des)'],
+            'S1' => [1, 6, 'Semester 1 (Jan–Jun)'],
+            'S2' => [7, 12, 'Semester 2 (Jul–Des)'],
+        ];
 
         $query = GpmActivity::query()
             ->orderByDesc('tanggal_pelaksanaan')
@@ -371,6 +381,12 @@ class GpmController extends Controller
         if ($kecamatan !== '' && $kecamatan !== 'ALL') {
             $query->whereRaw('UPPER(kecamatan) = ?', [strtoupper($kecamatan)]);
             $filterParts[] = 'Kec. '.$kecamatan;
+        }
+
+        if ($period !== '' && isset($periodRanges[$period])) {
+            [$startMonth, $endMonth, $periodLabel] = $periodRanges[$period];
+            $query->whereRaw('MONTH(tanggal_pelaksanaan) BETWEEN ? AND ?', [$startMonth, $endMonth]);
+            $filterParts[] = $periodLabel;
         }
 
         if ($month !== '' && $month !== 'ALL' && is_numeric($month)) {
