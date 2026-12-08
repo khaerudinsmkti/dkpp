@@ -865,7 +865,7 @@ export default function PphPublic({
     const currentTargetRenstra = currentYearData?.target_renstra ?? statistics.target_renstra ?? 94.0;
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-emerald-500 selection:text-white dark:bg-slate-950 dark:text-slate-100">
+        <div className="min-h-screen bg-[#eef3f6] text-slate-900 antialiased selection:bg-emerald-500 selection:text-white dark:bg-slate-950 dark:text-slate-100">
             <Head title={`Skor Pola Pangan Harapan (PPH) Ketersediaan Tahun ${selectedYear} - DKPP Kabupaten Indramayu`} />
 
             {/* Public Portal Top Navigation Bar */}

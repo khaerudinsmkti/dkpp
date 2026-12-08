@@ -263,7 +263,7 @@ export default function GpmPublicPage({
     ]);
 
     return (
-        <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <div className="flex min-h-screen flex-col bg-[#eef3f6] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
             <Head title="Gerakan Pangan Murah (GPM) - DKPP Kabupaten Indramayu" />
 
             <PortalNavbar activePage="gpm" />

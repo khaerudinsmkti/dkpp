@@ -2358,7 +2358,7 @@ export default function HargaKonsumen({
                 />
             </Head>
 
-            <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e] antialiased selection:bg-[#006565] selection:text-white">
+            <div className="min-h-screen bg-[#eef3f6] text-[#191c1e] antialiased selection:bg-[#006565] selection:text-white">
                 {/* ============================================================== */}
                 {/* ============================================================== */}
                 {/* 1. TOP NAVBAR - MODERN & KEKINIAN (DKPP INDRAMAYU)             */}

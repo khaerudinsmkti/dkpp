@@ -616,7 +616,7 @@ export default function IkpPage({ yearlyScores, summary }: IkpPageProps) {
     const latestCategory = getCategoryBadge(summary.latest_status);
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+        <div className="min-h-screen bg-[#eef3f6] text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
             <Head>
                 <title>Indeks Ketahanan Pangan (IKP) - Satu Data DKPP Indramayu</title>
                 <meta

@@ -1191,7 +1191,7 @@ export default function HargaProdusen({
                 />
             </Head>
 
-            <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e] antialiased selection:bg-[#006565] selection:text-white">
+            <div className="min-h-screen bg-[#eef3f6] text-[#191c1e] antialiased selection:bg-[#006565] selection:text-white">
                 {/* ============================================================== */}
                 {/* 1. TOP NAVBAR (MENU HARGA PANGAN: HARGA KONSUMEN & PRODUSEN)   */}
                 <PortalNavbar activePage="harga-produsen" />

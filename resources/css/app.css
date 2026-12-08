@@ -77,7 +77,7 @@
 }
 
 :root {
-    --background: #fafafa;
+    --background: #eef3f6;
     --foreground: #1e1b4b;
     --card: #ffffff;
     --card-foreground: #1e1b4b;
@@ -97,12 +97,12 @@
     --destructive-foreground: #ffffff;
     --info: #2563eb;
     --info-foreground: #ffffff;
-    --muted: #f3f4f6;
-    --muted-foreground: #6b7280;
+    --muted: #e6edf2;
+    --muted-foreground: #64748b;
     --accent: #f5f3ff;
     --accent-foreground: #7c3aed;
-    --border: #e5e7eb;
-    --input: #e5e7eb;
+    --border: #dce4eb;
+    --input: #dce4eb;
     --ring: #7c3aed;
     --radius: 8px;
 

@@ -1039,7 +1039,7 @@ export default function NeracaPanganPublic({
     }, [activeTrendData]);
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-emerald-500 selection:text-white dark:bg-slate-950 dark:text-slate-100">
+        <div className="min-h-screen bg-[#eef3f6] text-slate-900 antialiased selection:bg-emerald-500 selection:text-white dark:bg-slate-950 dark:text-slate-100">
             <Head title={`Neraca Pangan Bulanan (${getMonthLabel(selectedMonth)} ${selectedYear}) - DKPP Indramayu`} />
 
             {/* Top Navigation Bar */}

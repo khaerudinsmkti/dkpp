@@ -512,7 +512,7 @@ export default function SkpgPublicPage({
     const ActiveIndIcon = activeIndMeta.icon;
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased selection:bg-emerald-500 selection:text-white dark:bg-slate-950 dark:text-slate-100">
+        <div className="min-h-screen bg-[#eef3f6] font-sans text-slate-900 antialiased selection:bg-emerald-500 selection:text-white dark:bg-slate-950 dark:text-slate-100">
             <Head title="SKPG - Sistem Peringatan Dini Kerawanan Pangan dan Gizi Indramayu" />
 
             {/* Public Navigation */}

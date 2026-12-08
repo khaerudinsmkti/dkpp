@@ -641,7 +641,7 @@ export default function FsvaPage({
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col dark:bg-slate-950 dark:text-slate-100">
+        <div className="min-h-screen bg-[#eef3f6] text-slate-900 flex flex-col dark:bg-slate-950 dark:text-slate-100">
             <Head>
                 <title>FSVA - Food Security and Vulnerability Atlas | Ketahanan Pangan Indramayu</title>
                 <meta

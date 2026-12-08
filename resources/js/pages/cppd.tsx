@@ -950,7 +950,7 @@ export default function CppdPublicPage({
             : 0;
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 flex flex-col font-sans">
+        <div className="min-h-screen bg-[#eef3f6] text-slate-800 dark:bg-slate-950 dark:text-slate-100 flex flex-col font-sans">
             <Head title={`Cadangan Pangan Pemerintah Daerah (CPPD) Tahun ${selectedYear} - DKPP Indramayu`} />
 
             {/* Navbar */}
