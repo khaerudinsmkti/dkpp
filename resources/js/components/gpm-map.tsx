@@ -617,7 +617,7 @@ export default function GpmMap({
             </div>
 
             {/* Map Canvas */}
-            <div className="relative">
+            <div className="relative isolate z-0">
                 <div ref={mapContainerRef} className="z-0 h-[460px] w-full" />
 
                 {/* Legend */}
