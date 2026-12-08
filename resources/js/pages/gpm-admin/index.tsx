@@ -18,6 +18,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import ShimmerImage from '@/components/shimmer-image';
 import { TablePagination } from '@/components/sppd/table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -1211,9 +1212,10 @@ export default function GpmAdminIndex({
                                     rel="noreferrer"
                                     className="overflow-hidden rounded-xl border hover:opacity-90"
                                 >
-                                    <img
+                                    <ShimmerImage
                                         src={photo.url}
                                         alt={`Foto ${idx + 1}`}
+                                        containerClassName="h-48 w-full"
                                         className="h-48 w-full object-cover"
                                     />
                                 </a>

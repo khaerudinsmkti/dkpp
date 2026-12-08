@@ -12,7 +12,7 @@ import {
     ShoppingBag,
     Wallet,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     Bar,
     CartesianGrid,
@@ -27,6 +27,7 @@ import {
 import GpmMap, { type GpmActivityItem } from '@/components/gpm-map';
 import PortalFooter from '@/components/portal-footer';
 import PortalNavbar from '@/components/portal-navbar';
+import ShimmerImage from '@/components/shimmer-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -116,6 +117,8 @@ export default function GpmPublicPage({
     const [monthFilter, setMonthFilter] = useState<string>('ALL');
     const [sumberDanaFilter, setSumberDanaFilter] = useState<string>('ALL');
     const [searchQuery, setSearchQuery] = useState('');
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(10);
 
     // Modal galeri foto dokumentasi
     const [galleryActivity, setGalleryActivity] =
@@ -198,6 +201,27 @@ export default function GpmPublicPage({
         sumberDanaFilter,
         searchQuery,
     ]);
+
+    useEffect(() => {
+        setPage(1);
+    }, [
+        kecamatanFilter,
+        periodFilter,
+        monthFilter,
+        sumberDanaFilter,
+        searchQuery,
+        selectedYear,
+    ]);
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredActivities.length / perPage)
+    );
+    const safePage = Math.min(page, totalPages);
+    const paginatedActivities = useMemo(() => {
+        const start = (safePage - 1) * perPage;
+        return filteredActivities.slice(start, start + perPage);
+    }, [filteredActivities, safePage, perPage]);
 
     const chartData = useMemo(() => {
         const list = monthlyByYear[selectedYear] || [];
@@ -699,7 +723,7 @@ export default function GpmPublicPage({
                                                 </td>
                                             </tr>
                                         ) : (
-                                            filteredActivities.map(
+                                            paginatedActivities.map(
                                                 (act, idx) => {
                                                     const isSelected =
                                                         selectedActivityId ===
@@ -719,7 +743,10 @@ export default function GpmPublicPage({
                                                             }`}
                                                         >
                                                             <td className="px-3 py-3 text-center font-bold text-slate-500">
-                                                                {idx + 1}
+                                                                {(safePage - 1) *
+                                                                    perPage +
+                                                                    idx +
+                                                                    1}
                                                             </td>
                                                             <td className="px-4 py-3 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-300">
                                                                 {
@@ -802,6 +829,96 @@ export default function GpmPublicPage({
                                     </tbody>
                                 </table>
                             </div>
+
+                            {/* Pagination Footer */}
+                            {filteredActivities.length > 0 && (
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/60 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/60">
+                                    <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-400">
+                                        <span>
+                                            Menampilkan{' '}
+                                            <strong className="text-slate-900 dark:text-white">
+                                                {(safePage - 1) * perPage + 1}–
+                                                {Math.min(
+                                                    safePage * perPage,
+                                                    filteredActivities.length
+                                                )}
+                                            </strong>{' '}
+                                            dari{' '}
+                                            <strong className="text-slate-900 dark:text-white">
+                                                {filteredActivities.length}
+                                            </strong>{' '}
+                                            kegiatan
+                                        </span>
+                                        <span className="text-slate-300">
+                                            |
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                            <span>Tampilkan:</span>
+                                            <Select
+                                                value={String(perPage)}
+                                                onValueChange={(v) => {
+                                                    setPerPage(Number(v));
+                                                    setPage(1);
+                                                }}
+                                            >
+                                                <SelectTrigger className="h-7 w-18 bg-white text-xs dark:bg-slate-900">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {[10, 25, 50, 100].map(
+                                                        (n) => (
+                                                            <SelectItem
+                                                                key={n}
+                                                                value={String(
+                                                                    n
+                                                                )}
+                                                            >
+                                                                {n}
+                                                            </SelectItem>
+                                                        )
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={safePage <= 1}
+                                            onClick={() =>
+                                                setPage((p) =>
+                                                    Math.max(1, p - 1)
+                                                )
+                                            }
+                                            className="h-7 gap-1 px-2.5 text-xs font-bold"
+                                        >
+                                            <ChevronLeft className="size-3.5" />
+                                            Sebelumnya
+                                        </Button>
+                                        <span className="px-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                                            Hal {safePage} / {totalPages}
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={safePage >= totalPages}
+                                            onClick={() =>
+                                                setPage((p) =>
+                                                    Math.min(totalPages, p + 1)
+                                                )
+                                            }
+                                            className="h-7 gap-1 px-2.5 text-xs font-bold"
+                                        >
+                                            Berikutnya
+                                            <ChevronRight className="size-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </section>
@@ -833,13 +950,15 @@ export default function GpmPublicPage({
                         galleryActivity.dokumentasi.length > 0 && (
                             <div className="space-y-3">
                                 <div className="relative overflow-hidden rounded-xl border bg-slate-950">
-                                    <img
+                                    <ShimmerImage
                                         src={
                                             galleryActivity.dokumentasi[
                                                 galleryIndex
                                             ]?.url
                                         }
                                         alt={`Dokumentasi ${galleryIndex + 1}`}
+                                        shimmerDark
+                                        containerClassName="flex min-h-[260px] items-center justify-center bg-slate-950 sm:min-h-[340px]"
                                         className="mx-auto max-h-[420px] w-full object-contain"
                                     />
                                     {galleryActivity.dokumentasi.length > 1 && (
@@ -896,9 +1015,10 @@ export default function GpmPublicPage({
                                                             : 'border-transparent opacity-65 hover:opacity-100'
                                                     }`}
                                                 >
-                                                    <img
+                                                    <ShimmerImage
                                                         src={photo.url}
                                                         alt={`Thumb ${i + 1}`}
+                                                        containerClassName="h-full w-full"
                                                         className="h-full w-full object-cover"
                                                     />
                                                 </button>

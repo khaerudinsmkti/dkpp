@@ -375,7 +375,9 @@ export default function GpmMap({
                 <div style="min-width:220px;max-width:270px;font-family:system-ui,sans-serif;">
                     ${
                         firstPhoto
-                            ? `<img src="${escapeHtml(firstPhoto)}" alt="${escapeHtml(act.nama_kegiatan)}" data-gpm-open-gallery="${act.id}" title="Klik untuk melihat semua foto dokumentasi" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:8px;cursor:pointer;" />`
+                            ? `<div class="gpm-shimmer" data-gpm-img-wrap="${act.id}" style="width:100%;height:110px;border-radius:8px;margin-bottom:8px;overflow:hidden;position:relative;">
+                                <img src="${escapeHtml(firstPhoto)}" alt="${escapeHtml(act.nama_kegiatan)}" data-gpm-open-gallery="${act.id}" data-gpm-popup-img="${act.id}" title="Klik untuk melihat semua foto dokumentasi" style="width:100%;height:110px;object-fit:cover;display:block;cursor:pointer;opacity:0;transition:opacity 0.25s ease;" />
+                               </div>`
                             : ''
                     }
                     <div style="font-size:12px;font-weight:800;color:#006565;margin-bottom:4px;line-height:1.3;">
@@ -415,6 +417,30 @@ export default function GpmMap({
                 .on('popupopen', (e) => {
                     const popupEl = e.popup.getElement();
                     if (!popupEl) return;
+
+                    const imgEl = popupEl.querySelector<HTMLImageElement>(
+                        `[data-gpm-popup-img="${act.id}"]`
+                    );
+                    const wrapEl = popupEl.querySelector<HTMLElement>(
+                        `[data-gpm-img-wrap="${act.id}"]`
+                    );
+                    if (imgEl) {
+                        const reveal = () => {
+                            imgEl.style.opacity = '1';
+                            wrapEl?.classList.remove('gpm-shimmer');
+                        };
+                        if (imgEl.complete && imgEl.naturalWidth > 0) {
+                            reveal();
+                        } else {
+                            imgEl.addEventListener('load', reveal, {
+                                once: true,
+                            });
+                            imgEl.addEventListener('error', reveal, {
+                                once: true,
+                            });
+                        }
+                    }
+
                     const triggers = popupEl.querySelectorAll(
                         `[data-gpm-open-gallery="${act.id}"]`
                     );
