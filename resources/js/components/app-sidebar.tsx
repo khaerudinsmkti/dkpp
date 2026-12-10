@@ -152,6 +152,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         moduleKey: 'panel_harga',
                     },
                     {
+                        title: 'Banding Ciayumajakuning',
+                        href: '/panel-harga/ciayumajakuning',
+                        icon: Scale,
+                        moduleKey: 'panel_harga',
+                    },
+                    {
                         title: 'Kelola HET Konsumen',
                         href: hetsIndex(),
                         icon: Scale,

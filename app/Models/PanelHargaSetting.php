@@ -30,6 +30,11 @@ use Illuminate\Support\Facades\Crypt;
     'last_auto_sync_date',
     'last_auto_sync_at',
     'last_auto_sync_summary',
+    'auto_sync_ciayumajakuning_enabled',
+    'auto_sync_ciayumajakuning_time',
+    'last_auto_sync_ciayumajakuning_date',
+    'last_auto_sync_ciayumajakuning_at',
+    'last_auto_sync_ciayumajakuning_summary',
     'updated_by',
 ])]
 class PanelHargaSetting extends Model
@@ -51,6 +56,9 @@ class PanelHargaSetting extends Model
             'auto_sync_market_id' => 'integer',
             'last_auto_sync_date' => 'date:Y-m-d',
             'last_auto_sync_at' => 'datetime',
+            'auto_sync_ciayumajakuning_enabled' => 'boolean',
+            'last_auto_sync_ciayumajakuning_date' => 'date:Y-m-d',
+            'last_auto_sync_ciayumajakuning_at' => 'datetime',
         ];
     }
 

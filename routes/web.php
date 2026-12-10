@@ -720,6 +720,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('module.permission:panel_harga,delete')
             ->name('commodities.destroy');
     });
+
+    // Modul Perbandingan Harga Konsumen Ciayumajakuning (Tabel khusus harga_ciayumajakuning)
+    Route::prefix('panel-harga/ciayumajakuning')->name('panel-harga.ciayumajakuning.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CiayumajakuningController::class, 'index'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('index');
+        Route::post('/sync', [\App\Http\Controllers\CiayumajakuningController::class, 'sync'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('sync');
+        Route::post('/schedule', [\App\Http\Controllers\CiayumajakuningController::class, 'updateSchedule'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('schedule.update');
+        Route::post('/cities/{city}/toggle', [\App\Http\Controllers\CiayumajakuningController::class, 'toggleCity'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('cities.toggle');
+    });
 });
 
 require __DIR__.'/settings.php';
