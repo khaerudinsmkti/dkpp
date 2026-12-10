@@ -727,7 +727,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('commodities.destroy');
     });
 
-<<<<<<< HEAD
     // Modul Kelola Gerakan Pangan Murah (GPM)
     Route::prefix('gpm-admin')->name('gpm.')->group(function () {
         Route::get('/', [GpmController::class, 'adminIndex'])
@@ -741,7 +740,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('update');
         Route::delete('/{gpm}', [GpmController::class, 'destroy'])
             ->middleware('module.permission:gpm,delete')
-=======
+            ->name('destroy');
+    });
+
     // Modul Perbandingan Harga Konsumen Ciayumajakuning (Tabel khusus harga_ciayumajakuning)
     Route::prefix('panel-harga/ciayumajakuning')->name('panel-harga.ciayumajakuning.')->group(function () {
         Route::get('/', [\App\Http\Controllers\CiayumajakuningController::class, 'index'])
@@ -771,7 +772,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('update');
         Route::delete('/{foodDistribution}', [\App\Http\Controllers\FoodDistributionController::class, 'destroy'])
             ->middleware('module.permission:consumer_prices,delete')
->>>>>>> 53c0d3ed2b7b159a32b5a0cb9a2580701db3581d
             ->name('destroy');
     });
 });
