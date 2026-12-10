@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import PortalFooter from '@/components/portal-footer';
 import PortalNavbar from '@/components/portal-navbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -656,7 +657,7 @@ export default function DistribusiPanganPublic({
         'Komoditas Terpilih';
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="flex min-h-screen flex-col bg-[#eef3f6] dark:bg-slate-950">
             <Head title="Peta Distribusi Pangan Nasional" />
             <PortalNavbar activePage="distribusi-pangan" />
 
@@ -1128,6 +1129,8 @@ export default function DistribusiPanganPublic({
                     </CardContent>
                 </Card>
             </main>
+
+            <PortalFooter />
         </div>
     );
 }
