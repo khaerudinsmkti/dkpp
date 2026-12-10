@@ -14,6 +14,7 @@ import {
     LayoutGrid,
     Layers,
     MapPin,
+    Navigation,
     Package,
     PieChart,
     Printer,
@@ -129,6 +130,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         moduleKey: 'consumer_prices',
                     },
                     {
+                        title: 'Distribusi Pangan',
+                        href: '/food-distributions',
+                        icon: Navigation,
+                        moduleKey: 'consumer_prices',
+                    },
+                    {
                         title: 'Harga Produsen',
                         href: producerPricesIndex(),
                         icon: Wheat,
@@ -156,6 +163,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         title: 'Silinda',
                         href: '/panel-harga/silinda',
                         icon: RefreshCw,
+                        moduleKey: 'panel_harga',
+                    },
+                    {
+                        title: 'Banding Ciayumajakuning',
+                        href: '/panel-harga/ciayumajakuning',
+                        icon: Scale,
                         moduleKey: 'panel_harga',
                     },
                     {

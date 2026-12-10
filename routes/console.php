@@ -22,3 +22,8 @@ Schedule::command('silinda:sync-prices --scheduled')
     ->everyMinute()
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping(15);
+
+Schedule::command('panel-harga:sync-ciayumajakuning --scheduled')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping(15);

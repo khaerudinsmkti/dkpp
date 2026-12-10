@@ -213,6 +213,7 @@ Route::get('/tv', function (Request $request) {
 })->name('tv');
 
 Route::get('/silinda', [\App\Http\Controllers\SilindaPublicController::class, 'index'])->name('silinda.public');
+Route::get('/distribusi-pangan', [\App\Http\Controllers\FoodDistributionPublicController::class, 'index'])->name('distribusi-pangan.public');
 
 Route::get('/harga-produsen', function (Request $request) {
     $maxRecordedDate = ProducerPrice::max('recorded_date') ?? now()->format('Y-m-d');
@@ -726,6 +727,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('commodities.destroy');
     });
 
+<<<<<<< HEAD
     // Modul Kelola Gerakan Pangan Murah (GPM)
     Route::prefix('gpm-admin')->name('gpm.')->group(function () {
         Route::get('/', [GpmController::class, 'adminIndex'])
@@ -739,6 +741,37 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('update');
         Route::delete('/{gpm}', [GpmController::class, 'destroy'])
             ->middleware('module.permission:gpm,delete')
+=======
+    // Modul Perbandingan Harga Konsumen Ciayumajakuning (Tabel khusus harga_ciayumajakuning)
+    Route::prefix('panel-harga/ciayumajakuning')->name('panel-harga.ciayumajakuning.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CiayumajakuningController::class, 'index'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('index');
+        Route::post('/sync', [\App\Http\Controllers\CiayumajakuningController::class, 'sync'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('sync');
+        Route::post('/schedule', [\App\Http\Controllers\CiayumajakuningController::class, 'updateSchedule'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('schedule.update');
+        Route::post('/cities/{city}/toggle', [\App\Http\Controllers\CiayumajakuningController::class, 'toggleCity'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('cities.toggle');
+    });
+
+    // Modul Kelola Distribusi Pangan (Keluar/Masuk Komoditas Harga Konsumen)
+    Route::prefix('food-distributions')->name('food-distributions.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\FoodDistributionController::class, 'index'])
+            ->middleware('module.permission:consumer_prices,view')
+            ->name('index');
+        Route::post('/', [\App\Http\Controllers\FoodDistributionController::class, 'store'])
+            ->middleware('module.permission:consumer_prices,create')
+            ->name('store');
+        Route::put('/{foodDistribution}', [\App\Http\Controllers\FoodDistributionController::class, 'update'])
+            ->middleware('module.permission:consumer_prices,update')
+            ->name('update');
+        Route::delete('/{foodDistribution}', [\App\Http\Controllers\FoodDistributionController::class, 'destroy'])
+            ->middleware('module.permission:consumer_prices,delete')
+>>>>>>> 53c0d3ed2b7b159a32b5a0cb9a2580701db3581d
             ->name('destroy');
     });
 });
