@@ -14,6 +14,7 @@ import {
     LayoutGrid,
     Layers,
     MapPin,
+    Navigation,
     Package,
     PieChart,
     Printer,
@@ -125,6 +126,12 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         title: 'Harga Konsumen',
                         href: consumerPricesIndex(),
                         icon: TrendingUp,
+                        moduleKey: 'consumer_prices',
+                    },
+                    {
+                        title: 'Distribusi Pangan',
+                        href: '/food-distributions',
+                        icon: Navigation,
                         moduleKey: 'consumer_prices',
                     },
                     {

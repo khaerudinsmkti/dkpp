@@ -208,6 +208,7 @@ Route::get('/tv', function (Request $request) {
 })->name('tv');
 
 Route::get('/silinda', [\App\Http\Controllers\SilindaPublicController::class, 'index'])->name('silinda.public');
+Route::get('/distribusi-pangan', [\App\Http\Controllers\FoodDistributionPublicController::class, 'index'])->name('distribusi-pangan.public');
 
 Route::get('/harga-produsen', function (Request $request) {
     $maxRecordedDate = ProducerPrice::max('recorded_date') ?? now()->format('Y-m-d');
@@ -735,6 +736,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/cities/{city}/toggle', [\App\Http\Controllers\CiayumajakuningController::class, 'toggleCity'])
             ->middleware('module.permission:panel_harga,update')
             ->name('cities.toggle');
+    });
+
+    // Modul Kelola Distribusi Pangan (Keluar/Masuk Komoditas Harga Konsumen)
+    Route::prefix('food-distributions')->name('food-distributions.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\FoodDistributionController::class, 'index'])
+            ->middleware('module.permission:consumer_prices,view')
+            ->name('index');
+        Route::post('/', [\App\Http\Controllers\FoodDistributionController::class, 'store'])
+            ->middleware('module.permission:consumer_prices,create')
+            ->name('store');
+        Route::put('/{foodDistribution}', [\App\Http\Controllers\FoodDistributionController::class, 'update'])
+            ->middleware('module.permission:consumer_prices,update')
+            ->name('update');
+        Route::delete('/{foodDistribution}', [\App\Http\Controllers\FoodDistributionController::class, 'destroy'])
+            ->middleware('module.permission:consumer_prices,delete')
+            ->name('destroy');
     });
 });
 
