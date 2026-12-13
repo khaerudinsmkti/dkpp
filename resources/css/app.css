@@ -106,14 +106,14 @@
     --ring: #7c3aed;
     --radius: 8px;
 
-    --sidebar: #f4faf9;
-    --sidebar-foreground: #1e293b;
-    --sidebar-primary: #006565;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #e6f4f2;
-    --sidebar-accent-foreground: #006565;
-    --sidebar-border: #ccede6;
-    --sidebar-ring: #006565;
+    --sidebar: #006565;
+    --sidebar-foreground: #e6f4f2;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #006565;
+    --sidebar-accent: #005252;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #004f4f;
+    --sidebar-ring: #5eead4;
 }
 
 .dark {

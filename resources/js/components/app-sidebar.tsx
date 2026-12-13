@@ -543,12 +543,12 @@ export function AppSidebar() {
         <Sidebar
             collapsible="icon"
             variant="sidebar"
-            className="border-r border-teal-200/80 bg-gradient-to-b from-[#eaf6f4] via-[#f5fbf9] to-[#dff0ec] shadow-xs dark:border-emerald-950/70 dark:from-[#062421] dark:via-[#041a18] dark:to-[#02100e]"
+            className="border-r border-[#004f4f] bg-[#006565] text-white shadow-sm dark:border-emerald-950/70 dark:bg-[#062421]"
         >
             <SidebarHeader className="px-3 pt-3.5 pb-2">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild className="h-auto rounded-2xl p-2 hover:bg-emerald-100/60 dark:hover:bg-white/5 transition-colors">
+                        <SidebarMenuButton size="lg" asChild className="h-auto rounded-2xl p-2 hover:bg-white/10 transition-colors">
                             <Link href={dashboard()} prefetch>
                                 <AppLogo />
                             </Link>
@@ -561,7 +561,7 @@ export function AppSidebar() {
                 <NavMain groups={filteredNavGroups} />
             </SidebarContent>
 
-            <SidebarFooter className="mt-auto gap-3 p-3 border-t border-teal-200/50 dark:border-emerald-950/60">
+            <SidebarFooter className="mt-auto gap-3 p-3 border-t border-white/15 dark:border-emerald-950/60">
                 <SidebarPromoCard />
                 <NavUser />
             </SidebarFooter>

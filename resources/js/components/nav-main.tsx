@@ -79,7 +79,7 @@ export function NavMain({ items, groups }: NavMainProps) {
             {normalizedGroups.map((group, groupIndex) => (
                 <SidebarGroup key={group.title ?? groupIndex} className="px-3 py-0">
                     {group.title && (
-                        <SidebarGroupLabel className="px-3 pb-1.5 text-[10.5px] font-extrabold tracking-wider text-[#006565]/80 uppercase select-none dark:text-emerald-400/90">
+                        <SidebarGroupLabel className="px-3 pb-1.5 text-[10.5px] font-extrabold tracking-wider text-teal-200/80 uppercase select-none">
                             {group.title}
                         </SidebarGroupLabel>
                     )}
@@ -110,8 +110,8 @@ export function NavMain({ items, groups }: NavMainProps) {
                                             className={cn(
                                                 'transition-all duration-200 rounded-xl px-3 py-2 cursor-pointer',
                                                 hasActiveChild
-                                                    ? 'bg-emerald-100/80 font-bold text-[#006565] ring-1 ring-[#006565]/20 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                    : 'font-medium text-slate-700 hover:bg-emerald-100/70 hover:text-[#006565] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white',
+                                                    ? 'bg-white/15 font-bold text-white ring-1 ring-white/20 hover:bg-white/20 hover:text-white'
+                                                    : 'font-medium text-teal-50/90 hover:bg-white/12 hover:text-white',
                                             )}
                                         >
                                             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -121,8 +121,8 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                         className={cn(
                                                             'shrink-0 transition-colors',
                                                             hasActiveChild
-                                                                ? 'text-[#006565] dark:text-emerald-300'
-                                                                : 'text-teal-700/60 dark:text-emerald-400/60',
+                                                                ? 'text-white'
+                                                                : 'text-teal-200/80',
                                                         )}
                                                     />
                                                 )}
@@ -132,14 +132,14 @@ export function NavMain({ items, groups }: NavMainProps) {
                                             </div>
                                             <ChevronRight
                                                 className={cn(
-                                                    'ml-auto size-4 shrink-0 text-teal-700/70 transition-transform duration-200 dark:text-emerald-400/70',
+                                                    'ml-auto size-4 shrink-0 text-teal-200/80 transition-transform duration-200',
                                                     isOpen && 'rotate-90',
                                                 )}
                                             />
                                         </SidebarMenuButton>
 
                                         {isOpen && (
-                                            <SidebarMenuSub className="mt-1 border-l-2 border-teal-200/80 pl-2.5 dark:border-emerald-800/70">
+                                            <SidebarMenuSub className="mt-1 border-l-2 border-white/20 pl-2.5">
                                                 {item.items!.map((sub) => {
                                                     const subActive =
                                                         sub.isActive ??
@@ -161,8 +161,8 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                                 className={cn(
                                                                     'h-8 rounded-lg px-2.5 transition-all duration-150',
                                                                     subActive
-                                                                        ? 'bg-gradient-to-r from-[#006565] via-emerald-700 to-teal-700 font-bold !text-white shadow-md shadow-[#006565]/20 ring-1 ring-[#006565]/30 data-[active=true]:bg-gradient-to-r data-[active=true]:from-[#006565] data-[active=true]:via-emerald-700 data-[active=true]:to-teal-700 data-[active=true]:!text-white hover:!text-white dark:from-emerald-500 dark:via-emerald-600 dark:to-teal-600 dark:data-[active=true]:from-emerald-500 dark:data-[active=true]:to-teal-600'
-                                                                        : 'text-xs font-medium text-slate-600 hover:bg-emerald-100/70 hover:text-[#006565] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white',
+                                                                        ? 'bg-white font-bold !text-[#006565] shadow-md shadow-black/15 data-[active=true]:bg-white data-[active=true]:!text-[#006565] hover:bg-white hover:!text-[#006565]'
+                                                                        : 'text-xs font-medium text-teal-50/85 hover:bg-white/12 hover:text-white',
                                                                 )}
                                                             >
                                                                 <Link
@@ -174,7 +174,7 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                                     className={cn(
                                                                         'flex w-full items-center gap-2',
                                                                         subActive &&
-                                                                            '!text-white',
+                                                                            '!text-[#006565]',
                                                                     )}
                                                                 >
                                                                     {sub.icon && (
@@ -182,8 +182,8 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                                             className={cn(
                                                                                 'size-3.5 shrink-0',
                                                                                 subActive
-                                                                                    ? '!text-white'
-                                                                                    : 'text-teal-700/60 dark:text-emerald-400/60',
+                                                                                    ? '!text-[#006565]'
+                                                                                    : 'text-teal-200/80',
                                                                             )}
                                                                         />
                                                                     )}
@@ -191,7 +191,7 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                                         className={cn(
                                                                             'truncate text-xs',
                                                                             subActive &&
-                                                                                '!text-white font-bold',
+                                                                                '!text-[#006565] font-bold',
                                                                         )}
                                                                     >
                                                                         {
@@ -222,8 +222,8 @@ export function NavMain({ items, groups }: NavMainProps) {
                                         className={cn(
                                             'transition-all duration-200 rounded-xl px-3 py-2',
                                             active
-                                                ? 'bg-gradient-to-r from-[#006565] via-emerald-700 to-teal-700 font-bold !text-white shadow-md shadow-[#006565]/20 ring-1 ring-[#006565]/30 data-[active=true]:!text-white dark:from-emerald-500 dark:via-emerald-600 dark:to-teal-600 dark:!text-white dark:shadow-emerald-950/60 dark:ring-white/20 dark:data-[active=true]:!text-white'
-                                                : 'font-medium text-slate-700 hover:bg-emerald-100/70 hover:text-[#006565] active:bg-emerald-100/90 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white',
+                                                ? 'bg-white font-bold !text-[#006565] shadow-md shadow-black/15 data-[active=true]:bg-white data-[active=true]:!text-[#006565] hover:bg-white hover:!text-[#006565]'
+                                                : 'font-medium text-teal-50/90 hover:bg-white/12 hover:text-white active:bg-white/15',
                                         )}
                                     >
                                         <Link
@@ -231,7 +231,7 @@ export function NavMain({ items, groups }: NavMainProps) {
                                             prefetch
                                             className={cn(
                                                 'flex w-full items-center',
-                                                active && '!text-white',
+                                                active && '!text-[#006565]',
                                             )}
                                         >
                                             <div className="flex min-w-0 items-center gap-3">
@@ -241,8 +241,8 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                         className={cn(
                                                             'shrink-0 transition-colors',
                                                             active
-                                                                ? '!text-white drop-shadow-xs'
-                                                                : 'text-teal-700/60 group-hover:text-[#006565] dark:text-emerald-400/60 dark:group-hover:text-emerald-300',
+                                                                ? '!text-[#006565]'
+                                                                : 'text-teal-200/80 group-hover:text-white',
                                                         )}
                                                     />
                                                 )}
@@ -250,7 +250,7 @@ export function NavMain({ items, groups }: NavMainProps) {
                                                     className={cn(
                                                         'truncate',
                                                         active
-                                                            ? '!text-white font-bold'
+                                                            ? '!text-[#006565] font-bold'
                                                             : '',
                                                     )}
                                                 >
