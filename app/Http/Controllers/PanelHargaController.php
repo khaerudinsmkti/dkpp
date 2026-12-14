@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ConsumerPrice;
 use App\Models\Market;
 use App\Models\PanelHargaLog;
 use App\Models\PanelHargaSetting;
@@ -59,8 +60,13 @@ class PanelHargaController extends Controller
         ['id' => '152', 'nama' => 'Daging Kerbau Segar (Lokal)', 'satuan' => 'Rp./Kg'],
     ];
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $consumerPerPage = (int) $request->query('consumer_per_page', 10);
+        if (! in_array($consumerPerPage, [10, 25, 50, 100], true)) {
+            $consumerPerPage = 10;
+        }
+
         $setting = PanelHargaSetting::with('updater')->first();
 
         $settingData = [
@@ -134,12 +140,36 @@ class PanelHargaController extends Controller
         $todayStart = now('Asia/Jakarta')->startOfDay()->timezone($appTz);
         $todayEnd = now('Asia/Jakarta')->endOfDay()->timezone($appTz);
 
+        $syncedConsumerPrices = ConsumerPrice::query()
+            ->with(['commodity:id,name,unit', 'market:id,name'])
+            ->where('notes', 'Sinkronisasi otomatis dari Panel Harga Bapanas')
+            ->orderByDesc('recorded_date')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->paginate($consumerPerPage, ['*'], 'consumer_page')
+            ->withQueryString()
+            ->through(fn (ConsumerPrice $cp): array => [
+                'id' => $cp->id,
+                'recorded_date' => $cp->recorded_date instanceof Carbon
+                    ? $cp->recorded_date->format('Y-m-d')
+                    : (string) $cp->recorded_date,
+                'commodity_name' => $cp->commodity?->name ?? '-',
+                'unit' => $cp->commodity?->unit ?? 'Kg',
+                'market_name' => $cp->market?->name ?? '-',
+                'price' => (float) $cp->price,
+                'updated_at' => $cp->updated_at
+                    ? $cp->updated_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                    : '-',
+            ]);
+
         return Inertia::render('panel-harga/index', [
             'setting' => $settingData,
             'markets' => $markets,
             'masterKomoditas' => self::MASTER_KOMODITAS,
             'logs' => $logs,
             'availableLogMonths' => $availableLogMonths,
+            'syncedConsumerPrices' => $syncedConsumerPrices,
+            'consumerPerPage' => $consumerPerPage,
             'statistics' => [
                 'total_logs' => PanelHargaLog::count(),
                 'today_count' => PanelHargaLog::whereBetween('sent_at', [$todayStart, $todayEnd])->count(),

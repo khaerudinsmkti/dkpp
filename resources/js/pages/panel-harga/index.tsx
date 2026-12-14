@@ -119,12 +119,34 @@ interface ParsedRow {
     httpStatus: number | null;
 }
 
+interface SyncedConsumerPriceRow {
+    id: number;
+    recorded_date: string;
+    commodity_name: string;
+    unit: string;
+    market_name: string;
+    price: number;
+    updated_at: string;
+}
+
+interface PaginatedSyncedConsumerPrices {
+    data: SyncedConsumerPriceRow[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+}
+
 interface PageProps {
     setting: SettingInfo;
     markets?: MarketOption[];
     masterKomoditas: KomoditasMaster[];
     logs: PanelHargaLogItem[];
     availableLogMonths?: string[];
+    syncedConsumerPrices?: PaginatedSyncedConsumerPrices;
+    consumerPerPage?: number;
     statistics: {
         total_logs: number;
         today_count: number;
@@ -177,6 +199,8 @@ export default function PanelHargaIndex({
     masterKomoditas = [],
     logs: initialLogs = [],
     availableLogMonths = [],
+    syncedConsumerPrices,
+    consumerPerPage = 10,
     statistics: initialStats,
 }: PageProps) {
     // =========================================================================
@@ -514,7 +538,7 @@ export default function PanelHargaIndex({
                     message: data.message,
                     items: data.items || [],
                 });
-                router.reload({ only: ['setting'] });
+                router.reload({ only: ['setting', 'syncedConsumerPrices'] });
             } else {
                 toast.error(
                     data.message || 'Gagal menarik data dari API Bapanas.'
@@ -1359,6 +1383,181 @@ export default function PanelHargaIndex({
                                             </div>
                                         ))}
                                 </div>
+                            </div>
+                        )}
+
+                        {syncedConsumerPrices && (
+                            <div className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900">
+                                <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                    <div>
+                                        <div className="text-xs font-bold text-neutral-800 dark:text-neutral-100">
+                                            Data Harga Konsumen Hasil Tarik Terbaru
+                                        </div>
+                                        <div className="text-[11px] text-neutral-500">
+                                            Menampilkan data hasil sinkronisasi otomatis maupun manual dari Bapanas.
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs">
+                                        <span className="text-[11px] text-neutral-500">
+                                            Tampilkan:
+                                        </span>
+                                        <Select
+                                            value={String(consumerPerPage)}
+                                            onValueChange={(v) =>
+                                                router.get(
+                                                    '/panel-harga',
+                                                    {
+                                                        consumer_page: 1,
+                                                        consumer_per_page: Number(v),
+                                                    },
+                                                    {
+                                                        preserveState: true,
+                                                        preserveScroll: true,
+                                                        only: [
+                                                            'syncedConsumerPrices',
+                                                            'consumerPerPage',
+                                                        ],
+                                                    },
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger className="h-7 w-20 text-xs">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="10">10</SelectItem>
+                                                <SelectItem value="25">25</SelectItem>
+                                                <SelectItem value="50">50</SelectItem>
+                                                <SelectItem value="100">100</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+
+                                {syncedConsumerPrices.data.length === 0 ? (
+                                    <p className="py-6 text-center text-xs text-neutral-500">
+                                        Belum ada data harga konsumen hasil sinkronisasi Bapanas.
+                                    </p>
+                                ) : (
+                                    <>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full border-collapse text-xs">
+                                                <thead>
+                                                    <tr className="border-b bg-neutral-50 text-left text-[11px] font-semibold uppercase text-neutral-600 dark:bg-neutral-800/60 dark:text-neutral-300">
+                                                        <th className="px-2.5 py-2">Tanggal</th>
+                                                        <th className="px-2.5 py-2">Komoditas</th>
+                                                        <th className="px-2.5 py-2">Pasar</th>
+                                                        <th className="px-2.5 py-2 text-right">Harga</th>
+                                                        <th className="px-2.5 py-2 text-right">Diperbarui</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y dark:divide-neutral-800">
+                                                    {syncedConsumerPrices.data.map((row) => (
+                                                        <tr
+                                                            key={row.id}
+                                                            className="hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40"
+                                                        >
+                                                            <td className="px-2.5 py-2 font-mono whitespace-nowrap">
+                                                                {row.recorded_date}
+                                                            </td>
+                                                            <td className="px-2.5 py-2 font-medium">
+                                                                {row.commodity_name}{' '}
+                                                                <span className="text-[10px] text-neutral-400">
+                                                                    ({row.unit})
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-2.5 py-2 text-neutral-600 dark:text-neutral-300">
+                                                                {row.market_name}
+                                                            </td>
+                                                            <td className="px-2.5 py-2 text-right font-mono font-bold text-[#006565] tabular-nums">
+                                                                {row.price > 0
+                                                                    ? formatRupiah(row.price)
+                                                                    : '-'}
+                                                            </td>
+                                                            <td className="px-2.5 py-2 text-right text-[11px] text-neutral-500 whitespace-nowrap">
+                                                                {row.updated_at}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        <div className="mt-3 flex flex-col gap-2 border-t pt-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800">
+                                            <p className="text-[11px] text-neutral-500">
+                                                Menampilkan{' '}
+                                                <strong>{syncedConsumerPrices.from ?? 0}</strong>–
+                                                <strong>{syncedConsumerPrices.to ?? 0}</strong> dari{' '}
+                                                <strong>
+                                                    {syncedConsumerPrices.total.toLocaleString('id-ID')}
+                                                </strong>{' '}
+                                                data (Hal. {syncedConsumerPrices.current_page}/
+                                                {syncedConsumerPrices.last_page})
+                                            </p>
+                                            <div className="flex items-center gap-1.5">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={syncedConsumerPrices.current_page <= 1}
+                                                    onClick={() =>
+                                                        router.get(
+                                                            '/panel-harga',
+                                                            {
+                                                                consumer_page:
+                                                                    syncedConsumerPrices.current_page -
+                                                                    1,
+                                                                consumer_per_page: consumerPerPage,
+                                                            },
+                                                            {
+                                                                preserveState: true,
+                                                                preserveScroll: true,
+                                                                only: [
+                                                                    'syncedConsumerPrices',
+                                                                    'consumerPerPage',
+                                                                ],
+                                                            },
+                                                        )
+                                                    }
+                                                    className="h-7 px-2.5 text-xs"
+                                                >
+                                                    Sebelumnya
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={
+                                                        syncedConsumerPrices.current_page >=
+                                                        syncedConsumerPrices.last_page
+                                                    }
+                                                    onClick={() =>
+                                                        router.get(
+                                                            '/panel-harga',
+                                                            {
+                                                                consumer_page:
+                                                                    syncedConsumerPrices.current_page +
+                                                                    1,
+                                                                consumer_per_page: consumerPerPage,
+                                                            },
+                                                            {
+                                                                preserveState: true,
+                                                                preserveScroll: true,
+                                                                only: [
+                                                                    'syncedConsumerPrices',
+                                                                    'consumerPerPage',
+                                                                ],
+                                                            },
+                                                        )
+                                                    }
+                                                    className="h-7 px-2.5 text-xs"
+                                                >
+                                                    Berikutnya
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
                     </CardContent>

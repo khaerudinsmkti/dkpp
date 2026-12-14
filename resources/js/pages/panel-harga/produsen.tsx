@@ -1,6 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import {
     Calendar,
+    ChevronLeft,
+    ChevronRight,
     Clock,
     Database,
     KeyRound,
@@ -16,6 +18,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
@@ -32,9 +41,20 @@ interface ProducerRecordRow {
     updated_at: string | null;
 }
 
+interface PaginatedProducerRecords {
+    data: ProducerRecordRow[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+}
+
 interface Props {
     todayDate: string;
-    recentRecords: ProducerRecordRow[];
+    recentRecords: PaginatedProducerRecords;
+    perPage: number;
     statistics: {
         total_records: number;
         latest_date: string | null;
@@ -68,6 +88,7 @@ function formatPrice(val: number | null | undefined): string {
 export default function PanelHargaProdusenIndex({
     todayDate,
     recentRecords,
+    perPage,
     statistics,
     bapanasSync,
 }: Props) {
@@ -135,6 +156,14 @@ export default function PanelHargaProdusenIndex({
                 },
                 onFinish: () => setSavingSchedule(false),
             },
+        );
+    };
+
+    const handlePageChange = (page: number, nextPerPage = perPage) => {
+        router.get(
+            '/panel-harga/produsen',
+            { page, per_page: nextPerPage },
+            { preserveState: true, preserveScroll: true },
         );
     };
 
@@ -411,7 +440,7 @@ export default function PanelHargaProdusenIndex({
 
                 {/* Tabel Harga Produsen Tersimpan */}
                 <Card>
-                    <CardHeader className="pb-3">
+                    <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
                         <CardTitle className="text-base">
                             Data Harga Produsen Terbaru (Tabel{' '}
                             <code className="rounded bg-muted px-1 text-xs">
@@ -419,82 +448,167 @@ export default function PanelHargaProdusenIndex({
                             </code>
                             )
                         </CardTitle>
+                        <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground">
+                                Tampilkan:
+                            </span>
+                            <Select
+                                value={String(perPage)}
+                                onValueChange={(v) =>
+                                    handlePageChange(1, Number(v))
+                                }
+                            >
+                                <SelectTrigger className="h-8 w-[84px] text-xs">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="10">10</SelectItem>
+                                    <SelectItem value="25">25</SelectItem>
+                                    <SelectItem value="50">50</SelectItem>
+                                    <SelectItem value="100">100</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </CardHeader>
                     <CardContent>
-                        {recentRecords.length === 0 ? (
+                        {recentRecords.data.length === 0 ? (
                             <p className="py-8 text-center text-sm text-muted-foreground">
                                 Belum ada data harga produsen tersimpan.
                             </p>
                         ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full border-collapse text-sm">
-                                    <thead>
-                                        <tr className="border-b bg-muted/50 text-left text-xs font-semibold uppercase">
-                                            <th className="px-3 py-2.5">
-                                                Tanggal
-                                            </th>
-                                            <th className="px-3 py-2.5 text-right">
-                                                GKP Petani
-                                            </th>
-                                            <th className="px-3 py-2.5 text-right">
-                                                GKP Penggilingan
-                                            </th>
-                                            <th className="px-3 py-2.5 text-right">
-                                                GKG Penggilingan
-                                            </th>
-                                            <th className="px-3 py-2.5 text-right">
-                                                Beras Medium
-                                            </th>
-                                            <th className="px-3 py-2.5 text-right">
-                                                Beras Premium
-                                            </th>
-                                            <th className="px-3 py-2.5 text-right">
-                                                Sapi Hidup
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y">
-                                        {recentRecords.map((row) => (
-                                            <tr
-                                                key={row.id}
-                                                className="hover:bg-muted/30"
-                                            >
-                                                <td className="px-3 py-2 font-medium whitespace-nowrap">
-                                                    {row.recorded_date}
-                                                </td>
-                                                <td className="px-3 py-2 text-right tabular-nums">
-                                                    {formatPrice(
-                                                        row.gkp_petani,
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right tabular-nums">
-                                                    {formatPrice(
-                                                        row.gkp_penggilingan,
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right tabular-nums">
-                                                    {formatPrice(
-                                                        row.gkg_penggilingan,
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right tabular-nums">
-                                                    {formatPrice(
-                                                        row.beras_medium_penggilingan,
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right tabular-nums">
-                                                    {formatPrice(
-                                                        row.beras_premium_penggilingan,
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right tabular-nums">
-                                                    {formatPrice(row.sapi_hidup)}
-                                                </td>
+                            <>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full border-collapse text-sm">
+                                        <thead>
+                                            <tr className="border-b bg-muted/50 text-left text-xs font-semibold uppercase">
+                                                <th className="px-3 py-2.5">
+                                                    Tanggal
+                                                </th>
+                                                <th className="px-3 py-2.5 text-right">
+                                                    GKP Petani
+                                                </th>
+                                                <th className="px-3 py-2.5 text-right">
+                                                    GKP Penggilingan
+                                                </th>
+                                                <th className="px-3 py-2.5 text-right">
+                                                    GKG Penggilingan
+                                                </th>
+                                                <th className="px-3 py-2.5 text-right">
+                                                    Beras Medium
+                                                </th>
+                                                <th className="px-3 py-2.5 text-right">
+                                                    Beras Premium
+                                                </th>
+                                                <th className="px-3 py-2.5 text-right">
+                                                    Sapi Hidup
+                                                </th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                        </thead>
+                                        <tbody className="divide-y">
+                                            {recentRecords.data.map((row) => (
+                                                <tr
+                                                    key={row.id}
+                                                    className="hover:bg-muted/30"
+                                                >
+                                                    <td className="px-3 py-2 font-medium whitespace-nowrap">
+                                                        {row.recorded_date}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right tabular-nums">
+                                                        {formatPrice(
+                                                            row.gkp_petani,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right tabular-nums">
+                                                        {formatPrice(
+                                                            row.gkp_penggilingan,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right tabular-nums">
+                                                        {formatPrice(
+                                                            row.gkg_penggilingan,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right tabular-nums">
+                                                        {formatPrice(
+                                                            row.beras_medium_penggilingan,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right tabular-nums">
+                                                        {formatPrice(
+                                                            row.beras_premium_penggilingan,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right tabular-nums">
+                                                        {formatPrice(
+                                                            row.sapi_hidup,
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div className="mt-4 flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <p className="text-xs text-muted-foreground">
+                                        Menampilkan{' '}
+                                        <strong>
+                                            {recentRecords.from ?? 0}
+                                        </strong>
+                                        –
+                                        <strong>{recentRecords.to ?? 0}</strong>{' '}
+                                        dari{' '}
+                                        <strong>
+                                            {recentRecords.total.toLocaleString(
+                                                'id-ID',
+                                            )}
+                                        </strong>{' '}
+                                        data (Halaman{' '}
+                                        {recentRecords.current_page} dari{' '}
+                                        {recentRecords.last_page})
+                                    </p>
+
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={
+                                                recentRecords.current_page <= 1
+                                            }
+                                            onClick={() =>
+                                                handlePageChange(
+                                                    recentRecords.current_page -
+                                                        1,
+                                                )
+                                            }
+                                            className="h-8 text-xs"
+                                        >
+                                            <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+                                            Sebelumnya
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={
+                                                recentRecords.current_page >=
+                                                recentRecords.last_page
+                                            }
+                                            onClick={() =>
+                                                handlePageChange(
+                                                    recentRecords.current_page +
+                                                        1,
+                                                )
+                                            }
+                                            className="h-8 text-xs"
+                                        >
+                                            Berikutnya
+                                            <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            </>
                         )}
                     </CardContent>
                 </Card>

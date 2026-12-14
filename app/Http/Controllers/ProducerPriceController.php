@@ -1208,14 +1208,19 @@ class ProducerPriceController extends Controller
     /**
      * Halaman khusus role panel_harga untuk sinkronisasi harga produsen Bapanas.
      */
-    public function panelHargaIndex(): Response
+    public function panelHargaIndex(Request $request): Response
     {
+        $perPage = (int) $request->query('per_page', 10);
+        if (! in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
+
         $setting = PanelHargaSetting::first();
         $recentRecords = ProducerPrice::query()
             ->orderByDesc('recorded_date')
-            ->limit(31)
-            ->get()
-            ->map(fn (ProducerPrice $r): array => [
+            ->paginate($perPage)
+            ->withQueryString()
+            ->through(fn (ProducerPrice $r): array => [
                 'id' => $r->id,
                 'recorded_date' => $r->recorded_date->format('Y-m-d'),
                 'gkp_petani' => $r->gkp_petani,
@@ -1226,12 +1231,12 @@ class ProducerPriceController extends Controller
                 'sapi_hidup' => $r->sapi_hidup,
                 'notes' => $r->notes,
                 'updated_at' => $r->updated_at?->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB',
-            ])
-            ->values();
+            ]);
 
         return Inertia::render('panel-harga/produsen', [
             'todayDate' => now('Asia/Jakarta')->toDateString(),
             'recentRecords' => $recentRecords,
+            'perPage' => $perPage,
             'statistics' => [
                 'total_records' => ProducerPrice::count(),
                 'latest_date' => ProducerPrice::max('recorded_date'),
