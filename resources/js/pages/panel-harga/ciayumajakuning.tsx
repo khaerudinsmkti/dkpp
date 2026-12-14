@@ -5,11 +5,14 @@ import {
     Clock,
     Database,
     Download,
+    ExternalLink,
+    FileText,
     Loader2,
     MapPin,
     RefreshCw,
     Scale,
     Search,
+    Trash2,
     TrendingDown,
     TrendingUp,
 } from 'lucide-react';
@@ -19,6 +22,14 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -113,14 +124,62 @@ export default function CiayumajakuningIndex({
     scheduleSetting,
     statistics,
 }: Props) {
+    const todayStr = new Date().toISOString().slice(0, 10);
     const [search, setSearch] = useState('');
     const [dateInput, setDateInput] = useState(selectedDate);
+    const [syncStartDate, setSyncStartDate] = useState(todayStr);
+    const [syncEndDate, setSyncEndDate] = useState(todayStr);
     const [syncing, setSyncing] = useState(false);
     const [savingSchedule, setSavingSchedule] = useState(false);
     const [autoSyncEnabled, setAutoSyncEnabled] = useState(
         scheduleSetting.auto_sync_enabled,
     );
-    const [syncTime, setSyncTime] = useState(scheduleSetting.sync_time);
+    const [syncTime, setSyncTime] = useState(
+        (scheduleSetting.sync_time || '16:00').slice(0, 5),
+    );
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+    const [bulkMonth, setBulkMonth] = useState(selectedDate.slice(0, 7));
+    const [bulkCityId, setBulkCityId] = useState('ALL');
+    const [bulkDeleting, setBulkDeleting] = useState(false);
+    const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+
+    const nonIndramayuCities = useMemo(
+        () => cities.filter((c) => !c.is_reference && c.city_id !== 170),
+        [cities],
+    );
+
+    const pdfPreviewUrl = useMemo(() => {
+        const params = new URLSearchParams({ date: selectedDate });
+        if (search.trim()) {
+            params.set('search', search.trim());
+        }
+        return `/panel-harga/ciayumajakuning/pdf?${params.toString()}`;
+    }, [selectedDate, search]);
+
+    const handleBulkDeleteMonthly = (e: React.FormEvent) => {
+        e.preventDefault();
+        setBulkDeleting(true);
+        router.delete('/panel-harga/ciayumajakuning/bulk-monthly', {
+            data: {
+                month: bulkMonth,
+                city_id: bulkCityId,
+            },
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success(
+                    'Data harga bulanan (selain Indramayu) berhasil dihapus.',
+                );
+                setBulkDeleteOpen(false);
+            },
+            onError: (errs) => {
+                toast.error(
+                    Object.values(errs)[0] ??
+                        'Gagal menghapus data harga bulanan.',
+                );
+            },
+            onFinish: () => setBulkDeleting(false),
+        });
+    };
 
     const filteredRows = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -146,14 +205,20 @@ export default function CiayumajakuningIndex({
         setSyncing(true);
         router.post(
             '/panel-harga/ciayumajakuning/sync',
-            {},
+            {
+                start_date: syncStartDate,
+                end_date: syncEndDate,
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     toast.success('Penarikan data Ciayumajakuning selesai.');
                 },
-                onError: () => {
-                    toast.error('Gagal menarik data dari API Bapanas.');
+                onError: (errs) => {
+                    toast.error(
+                        Object.values(errs)[0] ??
+                            'Gagal menarik data dari API Bapanas.',
+                    );
                 },
                 onFinish: () => setSyncing(false),
             },
@@ -167,15 +232,18 @@ export default function CiayumajakuningIndex({
             '/panel-harga/ciayumajakuning/schedule',
             {
                 auto_sync_enabled: autoSyncEnabled,
-                sync_time: syncTime,
+                sync_time: syncTime.slice(0, 5),
             },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     toast.success('Jadwal sinkronisasi otomatis disimpan.');
                 },
-                onError: () => {
-                    toast.error('Gagal menyimpan jadwal sinkronisasi.');
+                onError: (errs) => {
+                    toast.error(
+                        Object.values(errs)[0] ??
+                            'Gagal menyimpan jadwal sinkronisasi.',
+                    );
                 },
                 onFinish: () => setSavingSchedule(false),
             },
@@ -286,6 +354,53 @@ export default function CiayumajakuningIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Rentang:
+                            </span>
+                            <Input
+                                type="date"
+                                value={syncStartDate}
+                                onChange={(e) =>
+                                    setSyncStartDate(e.target.value)
+                                }
+                                className="h-8 w-[140px] text-xs"
+                                title="Tanggal Mulai"
+                            />
+                            <span className="text-xs text-muted-foreground">
+                                s.d.
+                            </span>
+                            <Input
+                                type="date"
+                                value={syncEndDate}
+                                onChange={(e) => setSyncEndDate(e.target.value)}
+                                className="h-8 w-[140px] text-xs"
+                                title="Tanggal Selesai"
+                            />
+                            <Button
+                                size="sm"
+                                onClick={handleSyncNow}
+                                disabled={syncing}
+                                className="h-8 bg-emerald-600 text-white hover:bg-emerald-700"
+                            >
+                                {syncing ? (
+                                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                                )}
+                                {syncing
+                                    ? 'Menarik Data...'
+                                    : 'Tarik Data Sekarang'}
+                            </Button>
+                        </div>
+                        <Button
+                            variant="outline"
+                            onClick={() => setPdfPreviewOpen(true)}
+                            disabled={filteredRows.length === 0}
+                        >
+                            <FileText className="mr-2 h-4 w-4" />
+                            Preview PDF
+                        </Button>
                         <Button
                             variant="outline"
                             onClick={handleExportCsv}
@@ -295,16 +410,12 @@ export default function CiayumajakuningIndex({
                             Export CSV
                         </Button>
                         <Button
-                            onClick={handleSyncNow}
-                            disabled={syncing}
-                            className="bg-emerald-600 text-white hover:bg-emerald-700"
+                            variant="outline"
+                            onClick={() => setBulkDeleteOpen(true)}
+                            className="border-rose-300 text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
                         >
-                            {syncing ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                            )}
-                            {syncing ? 'Menarik Data...' : 'Tarik Data Sekarang'}
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Hapus Masal Bulanan
                         </Button>
                     </div>
                 </div>
@@ -731,6 +842,125 @@ export default function CiayumajakuningIndex({
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Modal Preview PDF */}
+            <Dialog open={pdfPreviewOpen} onOpenChange={setPdfPreviewOpen}>
+                <DialogContent className="max-w-5xl">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center justify-between pr-6">
+                            <span>
+                                Preview PDF Perbandingan Harga ({selectedDate})
+                            </span>
+                            <Button variant="outline" size="sm" asChild>
+                                <a
+                                    href={pdfPreviewUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                                    Buka di Tab Baru
+                                </a>
+                            </Button>
+                        </DialogTitle>
+                        <DialogDescription>
+                            Laporan perbandingan harga konsumen wilayah
+                            Ciayumajakuning format A4 Landscape.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="overflow-hidden rounded-md border bg-muted/20">
+                        {pdfPreviewOpen && (
+                            <iframe
+                                src={pdfPreviewUrl}
+                                title="Preview PDF Ciayumajakuning"
+                                className="h-[72vh] w-full"
+                            />
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal Hapus Masal Bulanan (Selain Kab. Indramayu) */}
+            <Dialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-rose-700 dark:text-rose-400">
+                            Hapus Masal Harga Bulanan (Selain Indramayu)
+                        </DialogTitle>
+                        <DialogDescription>
+                            Menghapus data tarikan pada tabel{' '}
+                            <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                                harga_ciayumajakuning
+                            </code>{' '}
+                            untuk bulan tertentu.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form
+                        onSubmit={handleBulkDeleteMonthly}
+                        className="space-y-4"
+                    >
+                        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                            <strong>Perlindungan Data:</strong> Data{' '}
+                            <strong>Kab. Indramayu</strong> dan data pada tabel{' '}
+                            <strong>Harga Konsumen</strong> utama{' '}
+                            <strong>tidak akan dihapus</strong>.
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="bulk-month">Pilih Bulan</Label>
+                            <Input
+                                id="bulk-month"
+                                type="month"
+                                value={bulkMonth}
+                                onChange={(e) => setBulkMonth(e.target.value)}
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label>Wilayah yang Dihapus</Label>
+                            <Select
+                                value={bulkCityId}
+                                onValueChange={setBulkCityId}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="ALL">
+                                        Semua Wilayah Selain Kab. Indramayu
+                                    </SelectItem>
+                                    {nonIndramayuCities.map((c) => (
+                                        <SelectItem
+                                            key={c.city_id}
+                                            value={String(c.city_id)}
+                                        >
+                                            {c.city_name} (ID: {c.city_id})
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setBulkDeleteOpen(false)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                disabled={bulkDeleting}
+                            >
+                                {bulkDeleting ? 'Menghapus...' : 'Hapus Data'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

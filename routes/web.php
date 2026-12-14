@@ -757,6 +757,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/cities/{city}/toggle', [\App\Http\Controllers\CiayumajakuningController::class, 'toggleCity'])
             ->middleware('module.permission:panel_harga,update')
             ->name('cities.toggle');
+        Route::get('/pdf', [\App\Http\Controllers\CiayumajakuningController::class, 'previewPdf'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('pdf');
+        Route::delete('/bulk-monthly', [\App\Http\Controllers\CiayumajakuningController::class, 'destroyMonthlyNonIndramayu'])
+            ->middleware('module.permission:panel_harga,delete')
+            ->name('bulk-monthly');
     });
 
     // Modul Kelola Distribusi Pangan (Keluar/Masuk Komoditas Harga Konsumen)

@@ -23,14 +23,21 @@ class CiayumajakuningSyncCommand extends Command
     {
         $isScheduled = (bool) $this->option('scheduled');
         $setting = PanelHargaSetting::first();
+        if (! $setting) {
+            $setting = PanelHargaSetting::create([
+                'api_url' => PanelHargaSetting::DEFAULT_API_URL,
+                'auto_sync_ciayumajakuning_enabled' => true,
+                'auto_sync_ciayumajakuning_time' => '16:00',
+            ]);
+        }
         $now = Carbon::now('Asia/Jakarta');
 
         if ($isScheduled) {
-            if (! $setting || ! $setting->auto_sync_ciayumajakuning_enabled) {
+            if (! $setting->auto_sync_ciayumajakuning_enabled) {
                 return self::SUCCESS;
             }
 
-            $targetTime = trim((string) ($setting->auto_sync_ciayumajakuning_time ?: '16:00'));
+            $targetTime = substr(trim((string) ($setting->auto_sync_ciayumajakuning_time ?: '16:00')), 0, 5);
             if (! preg_match('/^\d{2}:\d{2}$/', $targetTime)) {
                 $targetTime = '16:00';
             }
@@ -48,13 +55,14 @@ class CiayumajakuningSyncCommand extends Command
         $this->info('Memulai penarikan harga konsumen Ciayumajakuning dari API Bapanas...');
         $result = $syncService->syncAllCities();
 
-        if ($setting) {
-            $setting->update([
-                'last_auto_sync_ciayumajakuning_date' => $now->toDateString(),
-                'last_auto_sync_ciayumajakuning_at' => now(),
-                'last_auto_sync_ciayumajakuning_summary' => $result['message'] ?? null,
-            ]);
+        $updateData = [
+            'last_auto_sync_ciayumajakuning_at' => now(),
+            'last_auto_sync_ciayumajakuning_summary' => $result['message'] ?? null,
+        ];
+        if ($isScheduled && ($result['ok'] ?? false)) {
+            $updateData['last_auto_sync_ciayumajakuning_date'] = $now->toDateString();
         }
+        $setting->update($updateData);
 
         if (! ($result['ok'] ?? false)) {
             $this->error((string) ($result['message'] ?? 'Sinkronisasi gagal.'));
