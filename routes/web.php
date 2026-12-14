@@ -479,6 +479,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/producer-prices/import', [ProducerPriceController::class, 'import'])->name('producer-prices.import');
     Route::post('/producer-prices', [ProducerPriceController::class, 'store'])->name('producer-prices.store');
     Route::post('/producer-prices/bulk', [ProducerPriceController::class, 'bulkStore'])->name('producer-prices.bulk-store');
+    Route::post('/producer-prices/bapanas-sync', [ProducerPriceController::class, 'syncBapanas'])->name('producer-prices.bapanas-sync');
+    Route::post('/producer-prices/bapanas-schedule', [ProducerPriceController::class, 'saveBapanasSchedule'])->name('producer-prices.bapanas-schedule');
+    Route::post('/producer-prices/bapanas-token', [ProducerPriceController::class, 'saveBapanasToken'])->name('producer-prices.bapanas-token');
     Route::delete('/producer-prices/{producerPrice}', [ProducerPriceController::class, 'destroy'])->name('producer-prices.destroy');
 
     // Modul Pengelolaan HET Komoditas (Dinamis)
@@ -763,6 +766,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/bulk-monthly', [\App\Http\Controllers\CiayumajakuningController::class, 'destroyMonthlyNonIndramayu'])
             ->middleware('module.permission:panel_harga,delete')
             ->name('bulk-monthly');
+    });
+
+    // Modul Sync Harga Produsen Bapanas untuk Role Panel Harga
+    Route::prefix('panel-harga/produsen')->name('panel-harga.produsen.')->group(function () {
+        Route::get('/', [ProducerPriceController::class, 'panelHargaIndex'])
+            ->middleware('module.permission:panel_harga,view')
+            ->name('index');
+        Route::post('/sync', [ProducerPriceController::class, 'syncBapanas'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('sync');
+        Route::post('/schedule', [ProducerPriceController::class, 'saveBapanasSchedule'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('schedule.update');
+        Route::post('/token', [ProducerPriceController::class, 'saveBapanasToken'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('token.save');
     });
 
     // Modul Kelola Distribusi Pangan (Keluar/Masuk Komoditas Harga Konsumen)

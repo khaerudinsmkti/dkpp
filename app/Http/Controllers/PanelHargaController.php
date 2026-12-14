@@ -280,17 +280,24 @@ class PanelHargaController extends Controller
     public function syncConsumerNow(Request $request, PanelHargaSyncService $syncService): JsonResponse
     {
         $validated = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d'],
             'market_id' => ['nullable', 'integer', 'exists:markets,id'],
             'province_id' => ['nullable', 'string', 'max:10'],
         ]);
+
+        $today = now('Asia/Jakarta')->toDateString();
+        $startDate = $validated['start_date'] ?? $validated['date'] ?? $today;
+        $endDate = $validated['end_date'] ?? $validated['date'] ?? $startDate;
 
         $setting = PanelHargaSetting::first();
         $marketId = isset($validated['market_id']) ? (int) $validated['market_id'] : $setting?->auto_sync_market_id;
         $provinceId = trim((string) ($validated['province_id'] ?? $setting?->auto_sync_province_id ?? '12')) ?: '12';
 
-        $result = $syncService->syncDateToConsumerPrices(
-            $validated['date'],
+        $result = $syncService->syncDateRangeToConsumerPrices(
+            $startDate,
+            $endDate,
             $marketId,
             $provinceId,
             $request->user()?->id,

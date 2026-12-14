@@ -6,6 +6,8 @@ use App\Models\Commodity;
 use App\Models\ConsumerPrice;
 use App\Models\Market;
 use App\Models\PanelHargaSetting;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\Http;
 
 class PanelHargaSyncService
@@ -225,6 +227,84 @@ class PanelHargaSyncService
             'nonzero_count' => $nonzeroCount,
             'unmatched_names' => $unmatchedNames,
             'items' => $items,
+        ];
+    }
+
+    /**
+     * Pull `data_rata_rata` from Bapanas Panel Harga GET report API for a date range
+     * and store/update them into `consumer_prices` (max 31 days per run).
+     *
+     * @return array<string, mixed>
+     */
+    public function syncDateRangeToConsumerPrices(
+        string $startDateYmd,
+        string $endDateYmd,
+        ?int $marketId = null,
+        string $provinceId = '12',
+        ?int $userId = null,
+    ): array {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
+
+        $start = Carbon::parse($startDateYmd, 'Asia/Jakarta')->startOfDay();
+        $end = Carbon::parse($endDateYmd, 'Asia/Jakarta')->startOfDay();
+        if ($end->lt($start)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        if ($start->diffInDays($end) > 30) {
+            $start = $end->copy()->subDays(30);
+        }
+
+        if ($start->equalTo($end)) {
+            return $this->syncDateToConsumerPrices($end->toDateString(), $marketId, $provinceId, $userId);
+        }
+
+        $period = CarbonPeriod::create($start, $end);
+        $totalDays = 0;
+        $syncedDays = 0;
+        $totalSynced = 0;
+        $totalNonZero = 0;
+        $marketName = null;
+        $latestItems = [];
+        $failedNotes = [];
+
+        foreach ($period as $day) {
+            $totalDays++;
+            $res = $this->syncDateToConsumerPrices($day->toDateString(), $marketId, $provinceId, $userId);
+            if ($res['market_name'] ?? null) {
+                $marketName = $res['market_name'];
+            }
+            if ($res['ok'] ?? false) {
+                $syncedDays++;
+                $totalSynced += (int) ($res['synced_count'] ?? 0);
+                $totalNonZero += (int) ($res['nonzero_count'] ?? 0);
+                if (! empty($res['items'])) {
+                    $latestItems = $res['items'];
+                }
+            } else {
+                $failedNotes[] = "{$day->toDateString()}: ".($res['message'] ?? 'gagal');
+            }
+        }
+
+        $ok = $syncedDays > 0;
+        $targetMarket = $marketName ?: 'Pasar Tujuan';
+        $msg = "Sinkronisasi rentang {$start->toDateString()} s.d. {$end->toDateString()} ke {$targetMarket}: {$syncedDays}/{$totalDays} hari berhasil ({$totalSynced} baris komoditas, {$totalNonZero} bernilai > 0).";
+        if (count($failedNotes) > 0) {
+            $msg .= ' Catatan: '.implode(' | ', array_slice($failedNotes, 0, 3));
+        }
+
+        return [
+            'ok' => $ok,
+            'message' => $msg,
+            'date' => $end->toDateString(),
+            'market_name' => $marketName,
+            'total_reports' => $totalSynced,
+            'synced_count' => $totalSynced,
+            'nonzero_count' => $totalNonZero,
+            'unmatched_names' => [],
+            'items' => $latestItems,
         ];
     }
 

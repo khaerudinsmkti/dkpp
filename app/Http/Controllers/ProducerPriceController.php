@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PanelHargaSetting;
 use App\Models\ProducerCommodity;
 use App\Models\ProducerPrice;
+use App\Services\ProducerPanelSyncService;
 use App\Services\SimpleExcelService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -155,6 +158,8 @@ class ProducerPriceController extends Controller
                 ];
             });
 
+        $setting = PanelHargaSetting::first();
+
         return Inertia::render('producer-prices/index', [
             'selectedDate' => $selectedDate,
             'prevDate' => $prevDate,
@@ -177,6 +182,20 @@ class ProducerPriceController extends Controller
                 'below_hap_count' => $belowHapCount,
                 'equal_hap_count' => $equalHapCount,
                 'latest_date' => $maxRecordedDate,
+            ],
+            'bapanasSync' => [
+                'has_token' => (bool) $setting?->producer_encrypted_token,
+                'token_masked' => $setting?->producer_token_masked,
+                'token_expires_at' => $setting?->producer_token_expires_at
+                    ? $setting->producer_token_expires_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                    : null,
+                'token_subject' => $setting?->producer_token_subject,
+                'auto_sync_enabled' => (bool) ($setting?->auto_sync_producer_enabled ?? true),
+                'sync_time' => $setting?->auto_sync_producer_time ?: '16:30',
+                'last_auto_sync_at' => $setting?->last_auto_sync_producer_at
+                    ? $setting->last_auto_sync_producer_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i:s').' WIB'
+                    : null,
+                'last_auto_sync_summary' => $setting?->last_auto_sync_producer_summary,
             ],
         ]);
     }
@@ -1080,6 +1099,157 @@ class ProducerPriceController extends Controller
         return response($xlsxContent, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
+    }
+
+    /**
+     * Pull producer prices from Bapanas API for a date range (manual trigger).
+     */
+    public function syncBapanas(Request $request, ProducerPanelSyncService $syncService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+        ]);
+
+        $today = now('Asia/Jakarta')->toDateString();
+        $startDate = $validated['start_date'] ?: $today;
+        $endDate = $validated['end_date'] ?: $startDate;
+
+        $result = $syncService->syncDateRange($startDate, $endDate, $request->user()?->id);
+
+        $setting = PanelHargaSetting::first();
+        if ($setting) {
+            $setting->update([
+                'last_auto_sync_producer_at' => now(),
+                'last_auto_sync_producer_summary' => $result['message'] ?? null,
+            ]);
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', (string) ($result['message'] ?? 'Gagal menarik data produsen Bapanas.'));
+        }
+
+        return back()->with('success', (string) ($result['message'] ?? 'Sinkronisasi harga produsen berhasil.'));
+    }
+
+    /**
+     * Save daily auto-sync schedule for Bapanas producer prices.
+     */
+    public function saveBapanasSchedule(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'auto_sync_enabled' => ['required', 'boolean'],
+            'sync_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+        ]);
+
+        $normalizedTime = substr((string) $validated['sync_time'], 0, 5);
+        $nowTime = now('Asia/Jakarta')->format('H:i');
+
+        $setting = PanelHargaSetting::first();
+        if (! $setting) {
+            $setting = PanelHargaSetting::create([
+                'api_url' => PanelHargaSetting::DEFAULT_API_URL,
+                'producer_api_url' => PanelHargaSetting::DEFAULT_PRODUCER_REPORT_API_URL,
+                'auto_sync_producer_enabled' => (bool) $validated['auto_sync_enabled'],
+                'auto_sync_producer_time' => $normalizedTime,
+                'updated_by' => $request->user()?->id,
+            ]);
+        } else {
+            $update = [
+                'auto_sync_producer_enabled' => (bool) $validated['auto_sync_enabled'],
+                'auto_sync_producer_time' => $normalizedTime,
+                'updated_by' => $request->user()?->id,
+            ];
+            if ($normalizedTime > $nowTime) {
+                $update['last_auto_sync_producer_date'] = null;
+            }
+            $setting->update($update);
+        }
+
+        return back()->with('success', 'Jadwal sinkronisasi otomatis harga produsen diperbarui.');
+    }
+
+    /**
+     * Save encrypted Bearer token for Bapanas producer API.
+     */
+    public function saveBapanasToken(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'min:20'],
+        ]);
+
+        $rawToken = preg_replace('/^Bearer\s+/i', '', trim((string) $validated['token'])) ?? trim((string) $validated['token']);
+        $jwtMeta = PanelHargaSetting::parseJwtMeta($rawToken);
+
+        $payload = [
+            'producer_api_url' => PanelHargaSetting::DEFAULT_PRODUCER_REPORT_API_URL,
+            'producer_encrypted_token' => Crypt::encryptString($rawToken),
+            'producer_token_masked' => PanelHargaSetting::maskToken($rawToken),
+            'producer_token_expires_at' => $jwtMeta['exp']
+                ? Carbon::createFromTimestamp($jwtMeta['exp'])->timezone((string) config('app.timezone', 'UTC'))
+                : null,
+            'producer_token_subject' => $jwtMeta['sub'],
+            'updated_by' => $request->user()?->id,
+        ];
+
+        $setting = PanelHargaSetting::first();
+        if (! $setting) {
+            PanelHargaSetting::create(array_merge($payload, [
+                'api_url' => PanelHargaSetting::DEFAULT_API_URL,
+            ]));
+        } else {
+            $setting->update($payload);
+        }
+
+        return back()->with('success', 'Token Bearer Panel Harga Produsen berhasil disimpan.');
+    }
+
+    /**
+     * Halaman khusus role panel_harga untuk sinkronisasi harga produsen Bapanas.
+     */
+    public function panelHargaIndex(): Response
+    {
+        $setting = PanelHargaSetting::first();
+        $recentRecords = ProducerPrice::query()
+            ->orderByDesc('recorded_date')
+            ->limit(31)
+            ->get()
+            ->map(fn (ProducerPrice $r): array => [
+                'id' => $r->id,
+                'recorded_date' => $r->recorded_date->format('Y-m-d'),
+                'gkp_petani' => $r->gkp_petani,
+                'gkp_penggilingan' => $r->gkp_penggilingan,
+                'gkg_penggilingan' => $r->gkg_penggilingan,
+                'beras_medium_penggilingan' => $r->beras_medium_penggilingan,
+                'beras_premium_penggilingan' => $r->beras_premium_penggilingan,
+                'sapi_hidup' => $r->sapi_hidup,
+                'notes' => $r->notes,
+                'updated_at' => $r->updated_at?->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB',
+            ])
+            ->values();
+
+        return Inertia::render('panel-harga/produsen', [
+            'todayDate' => now('Asia/Jakarta')->toDateString(),
+            'recentRecords' => $recentRecords,
+            'statistics' => [
+                'total_records' => ProducerPrice::count(),
+                'latest_date' => ProducerPrice::max('recorded_date'),
+            ],
+            'bapanasSync' => [
+                'has_token' => (bool) $setting?->producer_encrypted_token,
+                'token_masked' => $setting?->producer_token_masked,
+                'token_expires_at' => $setting?->producer_token_expires_at
+                    ? $setting->producer_token_expires_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                    : null,
+                'token_subject' => $setting?->producer_token_subject,
+                'auto_sync_enabled' => (bool) ($setting?->auto_sync_producer_enabled ?? true),
+                'sync_time' => $setting?->auto_sync_producer_time ?: '16:30',
+                'last_auto_sync_at' => $setting?->last_auto_sync_producer_at
+                    ? $setting->last_auto_sync_producer_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i:s').' WIB'
+                    : null,
+                'last_auto_sync_summary' => $setting?->last_auto_sync_producer_summary,
+            ],
         ]);
     }
 }

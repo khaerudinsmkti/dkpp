@@ -224,7 +224,12 @@ export default function PanelHargaIndex({
     const [autoSyncProvinceId, setAutoSyncProvinceId] = useState(
         setting.auto_sync_province_id || '12'
     );
-    const [syncDate, setSyncDate] = useState(() =>
+    const [syncStartDate, setSyncStartDate] = useState(() =>
+        new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta',
+        }).format(new Date())
+    );
+    const [syncEndDate, setSyncEndDate] = useState(() =>
         new Intl.DateTimeFormat('en-CA', {
             timeZone: 'Asia/Jakarta',
         }).format(new Date())
@@ -494,7 +499,8 @@ export default function PanelHargaIndex({
                     'X-XSRF-TOKEN': getXsrfToken(),
                 },
                 body: JSON.stringify({
-                    date: syncDate,
+                    start_date: syncStartDate,
+                    end_date: syncEndDate,
                     market_id: autoSyncMarketId
                         ? Number(autoSyncMarketId)
                         : null,
@@ -1287,7 +1293,7 @@ export default function PanelHargaIndex({
                                     </div>
                                 ) : (
                                     <div className="text-[11px] text-neutral-500">
-                                        Pilih tanggal lalu klik tombol untuk menarik rata-rata dari Bapanas langsung ke Harga Konsumen.
+                                        Pilih rentang tanggal (maks. 31 hari) lalu klik tombol untuk menarik rata-rata dari Bapanas langsung ke Harga Konsumen.
                                     </div>
                                 )}
                             </div>
@@ -1295,11 +1301,24 @@ export default function PanelHargaIndex({
                             <div className="flex flex-wrap items-center gap-2">
                                 <Input
                                     type="date"
-                                    value={syncDate}
+                                    value={syncStartDate}
                                     onChange={(e) =>
-                                        setSyncDate(e.target.value)
+                                        setSyncStartDate(e.target.value)
                                     }
                                     className="h-8 w-36 bg-white text-xs dark:bg-neutral-900"
+                                    title="Tanggal Mulai"
+                                />
+                                <span className="text-xs text-neutral-500">
+                                    s.d.
+                                </span>
+                                <Input
+                                    type="date"
+                                    value={syncEndDate}
+                                    onChange={(e) =>
+                                        setSyncEndDate(e.target.value)
+                                    }
+                                    className="h-8 w-36 bg-white text-xs dark:bg-neutral-900"
+                                    title="Tanggal Selesai"
                                 />
                                 <Button
                                     type="button"
