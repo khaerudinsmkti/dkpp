@@ -251,7 +251,7 @@ export const INDICATOR_GROUPS = [
             {
                 key: 'stunting',
                 label: 'Balita Stunting (Stunting)',
-                unit: '1-6',
+                unit: '1-4',
             },
         ],
     },
@@ -270,11 +270,20 @@ export default function FsvaPage({
 }: FsvaPageProps) {
     const [selectedCardModal, setSelectedCardModal] = useState<ClassificationCardItem | null>(null);
     const [modalSearch, setModalSearch] = useState('');
+    const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
     const [tableSearch, setTableSearch] = useState('');
     const [tableKecFilter, setTableKecFilter] = useState('ALL');
     const [tablePriorityFilter, setTablePriorityFilter] = useState('ALL');
     const [currentPage, setCurrentPage] = useState(1);
     const rowsPerPage = 15;
+
+    const mapPdfUrl = useMemo(() => {
+        const params = new URLSearchParams({
+            year: String(filters.year || summary.year),
+            indicator: String(filters.indicator || 'komposit'),
+        });
+        return `/fsva/map-pdf?${params.toString()}`;
+    }, [filters.year, filters.indicator, summary.year]);
 
     // Filter change handler
     const handleFilterChange = (key: 'year' | 'indicator' | 'kecamatan', value: string) => {
@@ -880,7 +889,7 @@ export default function FsvaPage({
 
                     {/* 4. PETA SEBARAN DESA STATUS FSVA (LEAFLET JS) */}
                     <section className="space-y-3 relative">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                                     <Compass className="h-5 w-5 text-[#006565] dark:text-emerald-400" />
@@ -890,6 +899,15 @@ export default function FsvaPage({
                                     Batas wilayah desa dan visualisasi tingkat prioritas FSVA (Default: Indikator Komposit). Klik desa untuk melihat detail.
                                 </p>
                             </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => setPdfPreviewOpen(true)}
+                                className="h-9 rounded-xl bg-[#006565] hover:bg-[#005050] text-white font-bold text-xs gap-1.5 shadow-xs dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                            >
+                                <Printer className="h-3.5 w-3.5" />
+                                Preview PDF Peta
+                            </Button>
                         </div>
 
                         <FsvaMap
@@ -915,12 +933,14 @@ export default function FsvaPage({
                                                 Distribusi Desa Tingkat Prioritas
                                             </CardTitle>
                                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                Klasifikasi 6 Tingkat Prioritas Komposit FSVA
+                                                {summary.indicator === 'stunting'
+                                                    ? 'Klasifikasi 4 Tingkat Prioritas (Balita Stunting)'
+                                                    : 'Klasifikasi 6 Tingkat Prioritas Komposit FSVA'}
                                             </p>
                                         </div>
                                     </div>
                                     <Badge variant="outline" className="text-[10px] font-bold">
-                                        6 Prioritas
+                                        {summary.indicator === 'stunting' ? '4 Prioritas' : '6 Prioritas'}
                                     </Badge>
                                 </div>
                             </CardHeader>
@@ -1000,7 +1020,9 @@ export default function FsvaPage({
                                                 Ringkasan Ketahanan Pangan Desa
                                             </CardTitle>
                                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                Desa Rentan (P1-3) vs Desa Aman (P4-6)
+                                                {summary.indicator === 'stunting'
+                                                    ? 'Desa Rentan (P1-3) vs Desa Aman (P4)'
+                                                    : 'Desa Rentan (P1-3) vs Desa Aman (P4-6)'}
                                             </p>
                                         </div>
                                     </div>
@@ -1075,7 +1097,7 @@ export default function FsvaPage({
                                             {donutSummary.count_aman} Desa
                                         </div>
                                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
-                                            Prioritas 4-6 ({donutSummary.percentage_aman}%)
+                                            {summary.indicator === 'stunting' ? 'Prioritas 4' : 'Prioritas 4-6'} ({donutSummary.percentage_aman}%)
                                         </span>
                                     </div>
                                 </div>
@@ -1089,10 +1111,16 @@ export default function FsvaPage({
                             <div>
                                 <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                                     <Layers className="h-5 w-5 text-[#006565] dark:text-emerald-400" />
-                                    <span>6 Klasifikasi Tingkat Prioritas Desa</span>
+                                    <span>
+                                        {summary.indicator === 'stunting'
+                                            ? '4 Klasifikasi Tingkat Prioritas Desa'
+                                            : '6 Klasifikasi Tingkat Prioritas Desa'}
+                                    </span>
                                 </h2>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    Rincian 6 kelas kerentanan pangan desa dan jumlah desa pada tiap prioritas
+                                    {summary.indicator === 'stunting'
+                                        ? 'Rincian 4 kelas kerentanan balita stunting desa dan jumlah desa pada tiap prioritas'
+                                        : 'Rincian 6 kelas kerentanan pangan desa dan jumlah desa pada tiap prioritas'}
                                 </p>
                             </div>
                         </div>
@@ -1242,7 +1270,7 @@ export default function FsvaPage({
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="ALL">Semua Prioritas</SelectItem>
-                                            {[1, 2, 3, 4, 5, 6].map((p) => (
+                                            {(summary.indicator === 'stunting' ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((p) => (
                                                 <SelectItem key={p} value={String(p)}>
                                                     Prioritas {p}
                                                 </SelectItem>
@@ -1495,6 +1523,41 @@ export default function FsvaPage({
                                     </div>
                                 </div>
                             ))
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal Preview PDF Peta FSVA */}
+            <Dialog open={pdfPreviewOpen} onOpenChange={setPdfPreviewOpen}>
+                <DialogContent className="max-w-6xl w-[95vw] h-[88vh] flex flex-col p-4 sm:p-5 rounded-2xl">
+                    <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+                        <div>
+                            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <Printer className="h-4 w-4 text-[#006565] dark:text-emerald-400" />
+                                Preview PDF Peta FSVA — {summary.indicator_info.label} ({summary.year})
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-slate-500">
+                                Layout peta kartografi A4 Landscape berdasarkan filter indikator &amp; tahun aktif.
+                            </DialogDescription>
+                        </div>
+                        <a
+                            href={mapPdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#006565] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#005050] transition-colors shrink-0 mr-6"
+                        >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Buka di Tab Baru
+                        </a>
+                    </DialogHeader>
+                    <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                        {pdfPreviewOpen && (
+                            <iframe
+                                src={mapPdfUrl}
+                                title="Preview PDF Peta FSVA"
+                                className="w-full h-full border-0"
+                            />
                         )}
                     </div>
                 </DialogContent>

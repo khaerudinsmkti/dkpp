@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Fsva;
 use App\Services\SimpleExcelService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -147,9 +149,14 @@ class FsvaController extends Controller
             }
         }
 
-        // Donut / Pie Summary: Rentan (1-3) vs Aman (4-6)
+        $isStunting = $selectedIndicator === 'stunting';
+        $priorityRange = $isStunting ? range(1, 4) : range(1, 6);
+
+        // Donut / Pie Summary: Rentan (1-3) vs Aman (4-6 atau 4 untuk stunting)
         $countRentan = $priorityCounts[1] + $priorityCounts[2] + $priorityCounts[3];
-        $countAman = $priorityCounts[4] + $priorityCounts[5] + $priorityCounts[6];
+        $countAman = $isStunting
+            ? $priorityCounts[4]
+            : ($priorityCounts[4] + $priorityCounts[5] + $priorityCounts[6]);
         $pctRentan = $totalDesa > 0 ? round(($countRentan / $totalDesa) * 100, 1) : 0;
         $pctAman = $totalDesa > 0 ? round(($countAman / $totalDesa) * 100, 1) : 0;
 
@@ -167,7 +174,7 @@ class FsvaController extends Controller
                     'color' => '#ef4444',
                 ],
                 [
-                    'name' => 'Desa Aman / Tahan (Prioritas 4-6)',
+                    'name' => $isStunting ? 'Desa Aman / Tahan (Prioritas 4)' : 'Desa Aman / Tahan (Prioritas 4-6)',
                     'value' => $countAman,
                     'percentage' => $pctAman,
                     'color' => '#10b981',
@@ -175,9 +182,9 @@ class FsvaController extends Controller
             ],
         ];
 
-        // 6 Priority Distribution Bar Chart Data
+        // Priority Distribution Bar Chart Data (1-4 untuk stunting, 1-6 untuk indikator lain)
         $priorityChartData = [];
-        foreach (range(1, 6) as $p) {
+        foreach ($priorityRange as $p) {
             $pInfo = Fsva::PRIORITIES[$p];
             $count = $priorityCounts[$p];
             $pct = $totalDesa > 0 ? round(($count / $totalDesa) * 100, 1) : 0;
@@ -194,9 +201,9 @@ class FsvaController extends Controller
             ];
         }
 
-        // 6 Classification Cards
+        // Classification Cards (1-4 untuk stunting, 1-6 untuk indikator lain)
         $classificationCards = [];
-        foreach (range(1, 6) as $p) {
+        foreach ($priorityRange as $p) {
             $pInfo = Fsva::PRIORITIES[$p];
             $vList = $priorityVillages[$p];
             $count = count($vList);
@@ -658,6 +665,508 @@ class FsvaController extends Controller
             'Content-Type' => 'application/geo+json',
             'Cache-Control' => 'public, max-age=86400',
         ]);
+    }
+
+    /**
+     * Generate and stream A4 Landscape GIS cartographic PDF map based on active indicator & year.
+     */
+    public function previewMapPdf(Request $request): HttpResponse
+    {
+        $maxYear = Fsva::max('tahun') ?? (int) now()->year;
+        $selectedYear = (int) $request->query('year', $maxYear);
+
+        $selectedIndicator = (string) $request->query('indicator', 'komposit');
+        if (! array_key_exists($selectedIndicator, Fsva::INDICATORS)) {
+            $selectedIndicator = 'komposit';
+        }
+
+        $isStunting = $selectedIndicator === 'stunting';
+        $maxPriority = $isStunting ? 4 : 6;
+        $indInfo = Fsva::INDICATORS[$selectedIndicator] ?? Fsva::INDICATORS['komposit'];
+
+        $records = Fsva::where('tahun', $selectedYear)->get();
+        $villagePriorities = [];
+
+        foreach ($records as $r) {
+            $komposit = max(1, min($maxPriority, (int) ($r->komposit ?? 1)));
+
+            $indicatorVal = match ($selectedIndicator) {
+                'komposit' => $komposit,
+                'ikp' => $r->ikp,
+                'ncpr' => $r->ncpr,
+                'energy' => $r->energy,
+                'protein' => $r->protein,
+                'food_reserves' => $r->food_reserves,
+                'poverty' => $r->poverty,
+                'price_cv' => $r->price_cv,
+                'pou' => $r->pou,
+                'female_school' => $r->female_school,
+                'no_water' => $r->no_water,
+                'pph' => $r->pph,
+                'stunting' => $r->stunting,
+                default => $komposit,
+            };
+
+            $activePriority = ($selectedIndicator === 'komposit' || $selectedIndicator === 'ikp')
+                ? $komposit
+                : ($indicatorVal !== null ? max(1, min($maxPriority, (int) round((float) $indicatorVal))) : $komposit);
+
+            $key = $this->normalizeGeoKey($r->kecamatan).'_'.$this->normalizeGeoKey($r->desa);
+            $villagePriorities[$key] = $activePriority;
+        }
+
+        $mainMapSvgUri = $this->buildIndramayuFsvaMapSvg($villagePriorities);
+        $insetMapSvgUri = $this->buildWestJavaInsetSvg();
+
+        $bapanasLogoUri = $this->extractBapanasLogoDataUri();
+        $indramayuLogoUri = null;
+        $indramayuLogoPath = storage_path('app/public/indramayu_logo.png');
+        if (is_file($indramayuLogoPath)) {
+            $indramayuLogoUri = 'data:image/png;base64,'.base64_encode((string) file_get_contents($indramayuLogoPath));
+        }
+
+        $legendPriorities = [];
+        foreach (range(1, $maxPriority) as $p) {
+            $legendPriorities[] = [
+                'priority' => $p,
+                'label' => "Desa Prioritas {$p}",
+                'color' => Fsva::PRIORITIES[$p]['color'] ?? '#94a3b8',
+            ];
+        }
+
+        $mapTitle = match ($selectedIndicator) {
+            'komposit' => 'PETA KOMPOSIT KETAHANAN DAN KERENTANAN PANGAN (FSVA)',
+            'ncpr' => "PETA RASIO KONSUMSI NORMATIF\nTERHADAP KETERSEDIAAN PANGAN",
+            'energy' => "PETA RASIO KETERSEDIAAN ENERGI PER KAPITA PER HARI\nTERHADAP STANDAR KEBUTUHAN",
+            'protein' => "PETA RASIO KETERSEDIAAN PROTEIN HEWANI PER KAPITA PER HARI\nTERHADAP STANDAR KEBUTUHAN",
+            'food_reserves' => 'PETA RASIO CADANGAN PANGAN PER KAPITA',
+            'poverty' => "PETA PERSENTASE PENDUDUK\nDENGAN TINGKAT KESEJAHTERAAN RENDAH",
+            'price_cv' => 'PETA KOEFISIEN VARIASI HARGA',
+            'pou' => 'PETA PREVALENCE OF UNDERNOURISHMENT (PoU)',
+            'female_school' => "PETA RASIO RATA-RATA LAMA SEKOLAH\nPEREMPUAN UMUR >15 TAHUN",
+            'no_water' => "PETA PERSENTASE RUMAH TANGGA\nTANPA AKSES KE AIR BERSIH",
+            'pph' => 'PETA SKOR POLA PANGAN HARAPAN (PPH) KONSUMSI',
+            'stunting' => "PETA % BALITA DENGAN TINGGI BADAN\nDI BAWAH STANDAR (STUNTING)",
+            default => mb_strtoupper($indInfo['label'], 'UTF-8'),
+        };
+
+        $pdf = Pdf::loadView('pdf.fsva-map-report', [
+            'mapTitle' => $mapTitle,
+            'year' => $selectedYear,
+            'indicatorShort' => mb_strtoupper($indInfo['short'] ?? $selectedIndicator, 'UTF-8'),
+            'bapanasLogoUri' => $bapanasLogoUri,
+            'indramayuLogoUri' => $indramayuLogoUri,
+            'mainMapSvgUri' => $mainMapSvgUri,
+            'insetMapSvgUri' => $insetMapSvgUri,
+            'legendPriorities' => $legendPriorities,
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->stream("peta-fsva-indramayu-{$selectedIndicator}-{$selectedYear}.pdf");
+    }
+
+    private function normalizeGeoKey(?string $value): string
+    {
+        return preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $value)) ?? '';
+    }
+
+    private function extractBapanasLogoDataUri(): ?string
+    {
+        $tsPath = resource_path('js/lib/bapanas-logo-data.ts');
+        if (! is_file($tsPath)) {
+            return null;
+        }
+
+        $content = (string) file_get_contents($tsPath);
+        if (preg_match("/'((?:data:image\\/png;base64,)[^']+)'/", $content, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Build Indramayu 317-village thematic SVG with coordinate ticks, North arrow, scale bar, and kecamatan labels.
+     */
+    private function buildIndramayuFsvaMapSvg(array $villagePriorities): ?string
+    {
+        $geoPath = base_path('storage/peta/indramayu_desa.json');
+        if (! is_file($geoPath)) {
+            return null;
+        }
+
+        $geo = json_decode((string) file_get_contents($geoPath), true);
+        $features = $geo['features'] ?? [];
+        if (empty($features)) {
+            return null;
+        }
+
+        $minLon = INF;
+        $maxLon = -INF;
+        $minLat = INF;
+        $maxLat = -INF;
+
+        foreach ($features as $f) {
+            $geom = $f['geometry'] ?? null;
+            if (! $geom) {
+                continue;
+            }
+            $this->scanGeometryBounds($geom, $minLon, $maxLon, $minLat, $maxLat);
+        }
+
+        if (! is_finite($minLon) || ! is_finite($maxLon)) {
+            return null;
+        }
+
+        $svgW = 860.0;
+        $svgH = 658.0;
+        $frameLeft = 28.0;
+        $frameTop = 22.0;
+        $frameRight = 836.0;
+        $frameBottom = 636.0;
+        $frameW = $frameRight - $frameLeft;
+        $frameH = $frameBottom - $frameTop;
+
+        $padX = 34.0;
+        $padY = 30.0;
+        $drawW = $frameW - ($padX * 2);
+        $drawH = $frameH - ($padY * 2);
+
+        $centerLat = ($minLat + $maxLat) / 2.0;
+        $cosLat = cos(deg2rad($centerLat));
+        $geoW = max(0.0001, ($maxLon - $minLon) * $cosLat);
+        $geoH = max(0.0001, $maxLat - $minLat);
+
+        $scale = min($drawW / $geoW, $drawH / $geoH);
+        $renderedW = $geoW * $scale;
+        $renderedH = $geoH * $scale;
+        $offsetX = $frameLeft + $padX + (($drawW - $renderedW) / 2.0);
+        $offsetY = $frameTop + $padY + (($drawH - $renderedH) / 2.0);
+
+        $project = static function (float $lon, float $lat) use ($minLon, $maxLat, $cosLat, $scale, $offsetX, $offsetY): array {
+            $x = $offsetX + (($lon - $minLon) * $cosLat * $scale);
+            $y = $offsetY + (($maxLat - $lat) * $scale);
+
+            return [$x, $y];
+        };
+
+        $pathsXml = '';
+        $kecCentroids = [];
+
+        foreach ($features as $f) {
+            $props = $f['properties'] ?? [];
+            $kec = (string) ($props['KECAMATAN'] ?? '');
+            $desa = (string) ($props['DESA'] ?? '');
+            $key = $this->normalizeGeoKey($kec).'_'.$this->normalizeGeoKey($desa);
+            $priority = $villagePriorities[$key] ?? null;
+            $fill = $priority !== null
+                ? (Fsva::PRIORITIES[$priority]['color'] ?? '#94a3b8')
+                : '#cbd5e1';
+
+            $geom = $f['geometry'] ?? null;
+            if (! $geom) {
+                continue;
+            }
+
+            $d = $this->geometryToSvgPath($geom, $project, $ringCenters);
+            if ($d !== '') {
+                $pathsXml .= '<path d="'.$d.'" fill="'.$fill.'" stroke="#ffffff" stroke-width="0.4" stroke-linejoin="round"/>';
+            }
+
+            if ($kec !== '' && ! empty($ringCenters)) {
+                $kecKey = mb_strtoupper(trim($kec), 'UTF-8');
+                if (! isset($kecCentroids[$kecKey])) {
+                    $kecCentroids[$kecKey] = ['sumX' => 0.0, 'sumY' => 0.0, 'count' => 0];
+                }
+                foreach ($ringCenters as [$cx, $cy]) {
+                    $kecCentroids[$kecKey]['sumX'] += $cx;
+                    $kecCentroids[$kecKey]['sumY'] += $cy;
+                    $kecCentroids[$kecKey]['count']++;
+                }
+            }
+        }
+
+        // Kecamatan Boundaries from storage/peta/indramayu_kecamatan.json
+        $kecBoundaryXml = '';
+        $kecGeoPath = base_path('storage/peta/indramayu_kecamatan.json');
+        if (is_file($kecGeoPath)) {
+            $kecGeo = json_decode((string) file_get_contents($kecGeoPath), true);
+            foreach (($kecGeo['features'] ?? []) as $kf) {
+                if (empty($kf['geometry'])) {
+                    continue;
+                }
+                $kd = $this->geometryToSvgPath($kf['geometry'], $project, $unusedKecCenters);
+                if ($kd !== '') {
+                    $kecBoundaryXml .= '<path d="'.$kd.'" fill="none" stroke="#0f172a" stroke-width="1.25" stroke-linejoin="round"/>';
+                }
+            }
+        }
+
+        // Kecamatan Labels with white background box and black text
+        $labelsXml = '';
+        foreach ($kecCentroids as $kecName => $acc) {
+            if ($acc['count'] === 0) {
+                continue;
+            }
+            $lx = round($acc['sumX'] / $acc['count'], 1);
+            $ly = round($acc['sumY'] / $acc['count'], 1);
+            $safeName = htmlspecialchars($kecName, ENT_XML1, 'UTF-8');
+            $boxW = round((mb_strlen($kecName, 'UTF-8') * 4.4) + 7.0, 1);
+            $boxH = 10.0;
+            $bx = round($lx - ($boxW / 2.0), 1);
+            $by = round($ly - ($boxH / 2.0), 1);
+            $ty = round($ly + 2.4, 1);
+
+            $labelsXml .= '<rect x="'.$bx.'" y="'.$by.'" width="'.$boxW.'" height="'.$boxH.'" rx="2" ry="2" fill="#ffffff" stroke="#64748b" stroke-width="0.4"/>';
+            $labelsXml .= '<text x="'.$lx.'" y="'.$ty.'" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="6.8" font-weight="bold" fill="#0f172a">'.$safeName.'</text>';
+        }
+
+        // Grid frame & coordinate ticks (0.0, 5.0, 10.0, 15.0, 20.0)
+        $frameXml = '<rect x="'.$frameLeft.'" y="'.$frameTop.'" width="'.$frameW.'" height="'.$frameH.'" fill="#ffffff" stroke="#1e293b" stroke-width="1.1"/>';
+        $ticksXml = '';
+        $xTicks = ['0.0', '5.0', '10.0', '15.0', '20.0'];
+        foreach ($xTicks as $i => $label) {
+            $tx = round($frameLeft + ($frameW * ($i / 4.0)), 1);
+            $ticksXml .= '<line x1="'.$tx.'" y1="'.($frameTop - 4).'" x2="'.$tx.'" y2="'.($frameTop + 4).'" stroke="#1e293b" stroke-width="0.9"/>';
+            $ticksXml .= '<text x="'.$tx.'" y="'.($frameTop - 9).'" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="7.5" fill="#334155">'.$label.'</text>';
+            $ticksXml .= '<line x1="'.$tx.'" y1="'.($frameBottom - 4).'" x2="'.$tx.'" y2="'.($frameBottom + 4).'" stroke="#1e293b" stroke-width="0.9"/>';
+            $ticksXml .= '<text x="'.$tx.'" y="'.($frameBottom + 14).'" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="7.5" fill="#334155">'.$label.'</text>';
+        }
+
+        $yTicks = [
+            ['label' => '10.0', 'ratio' => 0.35],
+            ['label' => '5.0', 'ratio' => 0.78],
+        ];
+        foreach ($yTicks as $yt) {
+            $ty = round($frameTop + ($frameH * $yt['ratio']), 1);
+            $ticksXml .= '<line x1="'.($frameLeft - 4).'" y1="'.$ty.'" x2="'.($frameLeft + 4).'" y2="'.$ty.'" stroke="#1e293b" stroke-width="0.9"/>';
+            $ticksXml .= '<text x="'.($frameLeft - 7).'" y="'.($ty + 3).'" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="8" fill="#334155">'.$yt['label'].'</text>';
+            $ticksXml .= '<line x1="'.($frameRight - 4).'" y1="'.$ty.'" x2="'.($frameRight + 4).'" y2="'.$ty.'" stroke="#1e293b" stroke-width="0.9"/>';
+            $ticksXml .= '<text x="'.($frameRight + 7).'" y="'.($ty + 3).'" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="8" fill="#334155">'.$yt['label'].'</text>';
+        }
+
+        // North Arrow (Top-Right inside frame)
+        $nx = $frameRight - 48;
+        $ny = $frameTop + 46;
+        $northXml = '<g transform="translate('.$nx.','.$ny.')">'
+            .'<text x="0" y="-12" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a">N</text>'
+            .'<polygon points="0,-4 -15,36 0,25" fill="#0f172a" stroke="#0f172a" stroke-width="1"/>'
+            .'<polygon points="0,-4 15,36 0,25" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>'
+            .'</g>';
+
+        // Scale Bar (Bottom-Left inside frame: 7.5  0  7.5  15 km)
+        $sx = $frameLeft + 34;
+        $sy = $frameBottom - 26;
+        $segW = 78;
+        $scaleXml = '<g transform="translate('.$sx.','.$sy.')">'
+            .'<text x="0" y="-8" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" fill="#0f172a">7.5</text>'
+            .'<text x="'.$segW.'" y="-8" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" fill="#0f172a">0</text>'
+            .'<text x="'.($segW * 2).'" y="-8" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" fill="#0f172a">7.5</text>'
+            .'<text x="'.($segW * 3 + 4).'" y="-8" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" fill="#0f172a">15 km</text>'
+            .'<rect x="0" y="0" width="'.$segW.'" height="7" fill="#0f172a" stroke="#0f172a" stroke-width="0.8"/>'
+            .'<rect x="'.$segW.'" y="0" width="'.$segW.'" height="7" fill="#ffffff" stroke="#0f172a" stroke-width="0.8"/>'
+            .'<rect x="'.($segW * 2).'" y="0" width="'.$segW.'" height="7" fill="#0f172a" stroke="#0f172a" stroke-width="0.8"/>'
+            .'</g>';
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '.$svgW.' '.$svgH.'" width="'.$svgW.'" height="'.$svgH.'">'
+            .$frameXml
+            .$ticksXml
+            .$pathsXml
+            .$kecBoundaryXml
+            .$labelsXml
+            .$northXml
+            .$scaleXml
+            .'</svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    /**
+     * Build West Java Inset Map SVG from public/geojson/indonesia-kabupaten.geojson with Indramayu highlighted.
+     */
+    private function buildWestJavaInsetSvg(): ?string
+    {
+        $geoPath = public_path('geojson/indonesia-kabupaten.geojson');
+        if (! is_file($geoPath)) {
+            return null;
+        }
+
+        $geo = json_decode((string) file_get_contents($geoPath), true);
+        $features = $geo['features'] ?? [];
+        if (empty($features)) {
+            return null;
+        }
+
+        $jabarFeatures = [];
+        $minLon = INF;
+        $maxLon = -INF;
+        $minLat = INF;
+        $maxLat = -INF;
+
+        foreach ($features as $f) {
+            $props = $f['properties'] ?? [];
+            $kdppum = (string) ($props['KDPPUM'] ?? '');
+            $wadmpr = strtoupper((string) ($props['WADMPR'] ?? ''));
+
+            if ($kdppum !== '32' && ! str_contains($wadmpr, 'JAWA BARAT')) {
+                continue;
+            }
+
+            $jabarFeatures[] = $f;
+            if (! empty($f['geometry'])) {
+                $this->scanGeometryBounds($f['geometry'], $minLon, $maxLon, $minLat, $maxLat);
+            }
+        }
+
+        if (empty($jabarFeatures) || ! is_finite($minLon)) {
+            return null;
+        }
+
+        $svgW = 240.0;
+        $svgH = 175.0;
+        $pad = 10.0;
+        $drawW = $svgW - ($pad * 2);
+        $drawH = $svgH - ($pad * 2);
+
+        $centerLat = ($minLat + $maxLat) / 2.0;
+        $cosLat = cos(deg2rad($centerLat));
+        $geoW = max(0.0001, ($maxLon - $minLon) * $cosLat);
+        $geoH = max(0.0001, $maxLat - $minLat);
+
+        $scale = min($drawW / $geoW, $drawH / $geoH);
+        $renderedW = $geoW * $scale;
+        $renderedH = $geoH * $scale;
+        $offsetX = $pad + (($drawW - $renderedW) / 2.0);
+        $offsetY = $pad + (($drawH - $renderedH) / 2.0);
+
+        $project = static function (float $lon, float $lat) use ($minLon, $maxLat, $cosLat, $scale, $offsetX, $offsetY): array {
+            $x = $offsetX + (($lon - $minLon) * $cosLat * $scale);
+            $y = $offsetY + (($maxLat - $lat) * $scale);
+
+            return [$x, $y];
+        };
+
+        $pathsXml = '';
+        foreach ($jabarFeatures as $f) {
+            $props = $f['properties'] ?? [];
+            $kdpkab = (string) ($props['KDPKAB'] ?? '');
+            $wadmkk = strtoupper((string) ($props['WADMKK'] ?? ''));
+            $isIndramayu = ($kdpkab === '32.12') || str_contains($wadmkk, 'INDRAMAYU');
+
+            $fill = $isIndramayu ? '#ec4899' : '#fef3c7';
+            $stroke = $isIndramayu ? '#9d174d' : '#475569';
+            $strokeWidth = $isIndramayu ? '0.9' : '0.6';
+
+            $d = $this->geometryToSvgPath($f['geometry'], $project, $unusedCenters);
+            if ($d !== '') {
+                $pathsXml .= '<path d="'.$d.'" fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="'.$strokeWidth.'" stroke-linejoin="round"/>';
+            }
+        }
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '.$svgW.' '.$svgH.'" width="'.$svgW.'" height="'.$svgH.'">'
+            .'<rect x="0" y="0" width="'.$svgW.'" height="'.$svgH.'" fill="#e2e8f0"/>'
+            .$pathsXml
+            .'</svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    private function scanGeometryBounds(array $geometry, float &$minLon, float &$maxLon, float &$minLat, float &$maxLat): void
+    {
+        $type = $geometry['type'] ?? '';
+        $coords = $geometry['coordinates'] ?? [];
+
+        $scanRing = static function (array $ring) use (&$minLon, &$maxLon, &$minLat, &$maxLat): void {
+            foreach ($ring as $pt) {
+                if (! is_array($pt) || count($pt) < 2) {
+                    continue;
+                }
+                $lon = (float) $pt[0];
+                $lat = (float) $pt[1];
+                if ($lon < $minLon) {
+                    $minLon = $lon;
+                }
+                if ($lon > $maxLon) {
+                    $maxLon = $lon;
+                }
+                if ($lat < $minLat) {
+                    $minLat = $lat;
+                }
+                if ($lat > $maxLat) {
+                    $maxLat = $lat;
+                }
+            }
+        };
+
+        if ($type === 'Polygon') {
+            foreach ($coords as $ring) {
+                $scanRing($ring);
+            }
+        } elseif ($type === 'MultiPolygon') {
+            foreach ($coords as $polygon) {
+                foreach ($polygon as $ring) {
+                    $scanRing($ring);
+                }
+            }
+        }
+    }
+
+    private function geometryToSvgPath(array $geometry, callable $project, ?array &$ringCenters = null): string
+    {
+        $type = $geometry['type'] ?? '';
+        $coords = $geometry['coordinates'] ?? [];
+        $ringCenters = [];
+        $dParts = [];
+
+        $buildRing = static function (array $ring, bool $recordCenter) use ($project, &$ringCenters): string {
+            if (empty($ring)) {
+                return '';
+            }
+            $cmds = [];
+            $sumX = 0.0;
+            $sumY = 0.0;
+            $n = 0;
+
+            foreach ($ring as $idx => $pt) {
+                if (! is_array($pt) || count($pt) < 2) {
+                    continue;
+                }
+                [$px, $py] = $project((float) $pt[0], (float) $pt[1]);
+                $rx = round($px, 1);
+                $ry = round($py, 1);
+                $cmds[] = ($idx === 0 ? 'M' : 'L').$rx.','.$ry;
+                if ($recordCenter) {
+                    $sumX += $px;
+                    $sumY += $py;
+                    $n++;
+                }
+            }
+
+            if ($recordCenter && $n > 0) {
+                $ringCenters[] = [$sumX / $n, $sumY / $n];
+            }
+
+            return ! empty($cmds) ? implode(' ', $cmds).' Z' : '';
+        };
+
+        if ($type === 'Polygon') {
+            foreach ($coords as $i => $ring) {
+                $part = $buildRing($ring, $i === 0);
+                if ($part !== '') {
+                    $dParts[] = $part;
+                }
+            }
+        } elseif ($type === 'MultiPolygon') {
+            foreach ($coords as $polygon) {
+                foreach ($polygon as $i => $ring) {
+                    $part = $buildRing($ring, $i === 0);
+                    if ($part !== '') {
+                        $dParts[] = $part;
+                    }
+                }
+            }
+        }
+
+        return implode(' ', $dParts);
     }
 }
 

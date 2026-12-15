@@ -567,7 +567,7 @@ export default function FsvaMap({
                 >
                     Semua ({items.length})
                 </button>
-                {([1, 2, 3, 4, 5, 6] as const).map((p) => {
+                {(selectedIndicator === 'stunting' ? ([1, 2, 3, 4] as const) : ([1, 2, 3, 4, 5, 6] as const)).map((p) => {
                     const cfg = PRIORITY_COLORS[p];
                     const count = priorityCounts[p] || 0;
                     const isActive = activePriorityFilter === p;
@@ -632,7 +632,7 @@ export default function FsvaMap({
                                     : `Legenda: ${indicatorLabel}`}
                             </span>
                             <span className="text-[10px] font-semibold text-slate-400">
-                                6 Tingkat Kerentanan
+                                {selectedIndicator === 'stunting' ? '4 Tingkat Kerentanan' : '6 Tingkat Kerentanan'}
                             </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -658,7 +658,7 @@ export default function FsvaMap({
                     </div>
                     {isLegendOpen && (
                         <div className="flex flex-col space-y-1 text-xs animate-in fade-in duration-150">
-                            {([1, 2, 3, 4, 5, 6] as const).map((p) => {
+                            {(selectedIndicator === 'stunting' ? ([1, 2, 3, 4] as const) : ([1, 2, 3, 4, 5, 6] as const)).map((p) => {
                                 const cfg = PRIORITY_COLORS[p];
                                 const count = priorityCounts[p] || 0;
                                 const isActive = activePriorityFilter === p;

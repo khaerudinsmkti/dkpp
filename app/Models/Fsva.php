@@ -191,8 +191,8 @@ class Fsva extends Model
             'label' => 'Balita Stunting (Stunting)',
             'short' => 'Stunting',
             'pillar' => 'Pemanfaatan',
-            'unit' => 'Nilai (1-6)',
-            'description' => 'Tingkat prevalensi balita stunting akibat kekurangan gizi kronis (Skor Prioritas 1-6).',
+            'unit' => 'Nilai (1-4)',
+            'description' => 'Tingkat prevalensi balita stunting akibat kekurangan gizi kronis (Skor Prioritas 1-4).',
         ],
     ];
 
