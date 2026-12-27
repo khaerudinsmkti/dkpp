@@ -9,7 +9,7 @@ export default function AuthSimpleLayout({
     description,
 }: AuthLayoutProps) {
     return (
-        <div className="relative flex min-h-svh flex-col items-center justify-center bg-[#f7f9fb] px-4 py-8 antialiased selection:bg-[#006565] selection:text-white">
+        <div className="relative flex min-h-svh flex-col items-center justify-center bg-[#eef3f6] px-4 py-8 antialiased selection:bg-[#006565] selection:text-white">
             {/* Ambient Radial Glow from KapanKosong Design */}
             <div className="pointer-events-none absolute -top-32 left-1/2 -z-10 h-[520px] w-[860px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-[#006565]/15 via-emerald-100/35 to-teal-500/15 opacity-80 blur-3xl" />
             <div className="pointer-events-none absolute right-1/4 bottom-0 -z-10 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl" />
@@ -30,10 +30,10 @@ export default function AuthSimpleLayout({
                         </div>
                         <div className="flex flex-col">
                             <span className="text-lg font-black tracking-tight text-[#191c1e]">
-                                DKPP INDRAMAYU
+                                Bidang KDP
                             </span>
-                            <span className="text-[11px] font-bold tracking-wider text-[#006565] uppercase">
-                                Lumbung Padi Nasional
+                            <span className="text-[11px] font-bold tracking-tight text-[#006565]">
+                                Ketersediaan dan Distribusi Pangan
                             </span>
                         </div>
                     </Link>

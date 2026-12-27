@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { dashboard, login } from '@/routes';
 import PortalBottomBar from './portal-bottom-bar';
+import PortalPageShimmer from './portal-page-shimmer';
 
 export type PortalActivePage =
     | 'ikp'
@@ -101,22 +102,13 @@ export default function PortalNavbar({ activePage }: PortalNavbarProps) {
                                 className="h-11 w-auto max-h-full object-contain drop-shadow-sm"
                             />
                         </div>
-                        <div className="flex flex-col">
-                            <div className="flex items-center gap-1.5">
-                                <span className="text-base font-black tracking-tight text-slate-900 transition-colors group-hover:text-[#006565] sm:text-lg dark:text-white dark:group-hover:text-emerald-400">
-                                    DKPP INDRAMAYU
-                                </span>
-                                <span className="hidden sm:inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-black tracking-wider text-[#006565] border border-emerald-500/20 uppercase dark:text-emerald-400 dark:border-emerald-500/30">
-                                    Satu Data
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-[#006565] dark:text-emerald-400">
-                                <span>Bidang KDP</span>
-                                <span className="text-slate-300 dark:text-slate-600">•</span>
-                                <span className="font-semibold text-slate-400 lowercase dark:text-slate-500">
-                                    portal pangan
-                                </span>
-                            </div>
+                        <div className="flex flex-col leading-tight">
+                            <span className="text-base font-black tracking-tight text-slate-900 transition-colors group-hover:text-[#006565] sm:text-lg dark:text-white dark:group-hover:text-emerald-400">
+                                BIDANG KDP
+                            </span>
+                            <span className="text-[10px] font-bold tracking-tight text-[#006565] sm:text-[11px] dark:text-emerald-400">
+                                Ketersediaan dan Distribusi Pangan
+                            </span>
                         </div>
                     </Link>
 
@@ -921,6 +913,7 @@ export default function PortalNavbar({ activePage }: PortalNavbarProps) {
                 )}
             </div>
             </header>
+            <PortalPageShimmer pageKey={activePage} />
             <PortalBottomBar activePage={activePage} />
         </>
     );

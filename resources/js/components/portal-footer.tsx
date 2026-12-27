@@ -60,17 +60,12 @@ export default function PortalFooter({
                                         className="h-11 w-auto max-h-full object-contain drop-shadow-sm"
                                     />
                                 </div>
-                                <div className="flex flex-col">
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="text-base font-black tracking-tight text-slate-900 group-hover:text-[#006565] transition-colors dark:text-white dark:group-hover:text-emerald-400">
-                                            DKPP INDRAMAYU
-                                        </span>
-                                        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-black tracking-wider text-[#006565] border border-emerald-500/20 uppercase dark:text-emerald-400 dark:border-emerald-500/30">
-                                            Satu Data
-                                        </span>
-                                    </div>
-                                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider dark:text-slate-400">
-                                        Dinas Ketahanan Pangan dan Pertanian
+                                <div className="flex flex-col leading-tight">
+                                    <span className="text-base font-black tracking-tight text-slate-900 group-hover:text-[#006565] transition-colors dark:text-white dark:group-hover:text-emerald-400">
+                                        BIDANG KDP
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-[#006565] dark:text-emerald-400">
+                                        Ketersediaan dan Distribusi Pangan
                                     </span>
                                 </div>
                             </Link>
