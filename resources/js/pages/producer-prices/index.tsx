@@ -8,6 +8,7 @@ import {
     CheckCheck,
     CheckCircle2,
     ClipboardPaste,
+    Clock,
     DollarSign,
     Download,
     Edit3,
@@ -15,7 +16,9 @@ import {
     FileText,
     History,
     Image as ImageIcon,
+    KeyRound,
     Layers,
+    Loader2,
     Plus,
     RefreshCw,
     Scale,
@@ -134,6 +137,16 @@ export interface PageProps {
         below_hap_count: number;
         equal_hap_count: number;
         latest_date: string;
+    };
+    bapanasSync?: {
+        has_token: boolean;
+        token_masked: string | null;
+        token_expires_at: string | null;
+        token_subject: string | null;
+        auto_sync_enabled: boolean;
+        sync_time: string;
+        last_auto_sync_at: string | null;
+        last_auto_sync_summary: string | null;
     };
 }
 
@@ -358,6 +371,7 @@ export default function ProducerPricesIndex({
     commoditiesConfig,
     historyRecords,
     statistics,
+    bapanasSync,
 }: PageProps) {
     const [currentDate, setCurrentDate] = useState(selectedDate);
     const [historySearch, setHistorySearch] = useState('');
@@ -368,6 +382,19 @@ export default function ProducerPricesIndex({
     const [pasteModalOpen, setPasteModalOpen] = useState(false);
     const [importModalOpen, setImportModalOpen] = useState(false);
     const [templateModalOpen, setTemplateModalOpen] = useState(false);
+    const [bapanasModalOpen, setBapanasModalOpen] = useState(false);
+    const [bapanasStartDate, setBapanasStartDate] = useState(maxDate);
+    const [bapanasEndDate, setBapanasEndDate] = useState(maxDate);
+    const [isSyncingBapanas, setIsSyncingBapanas] = useState(false);
+    const [bapanasAutoEnabled, setBapanasAutoEnabled] = useState(
+        bapanasSync?.auto_sync_enabled ?? true,
+    );
+    const [bapanasSyncTime, setBapanasSyncTime] = useState(
+        (bapanasSync?.sync_time || '16:30').slice(0, 5),
+    );
+    const [isSavingBapanasSchedule, setIsSavingBapanasSchedule] = useState(false);
+    const [bapanasTokenInput, setBapanasTokenInput] = useState('');
+    const [isSavingBapanasToken, setIsSavingBapanasToken] = useState(false);
 
     // Photo Upload Modal State
     const [photoModalOpen, setPhotoModalOpen] = useState(false);
@@ -815,6 +842,16 @@ export default function ProducerPricesIndex({
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
+
+                        {/* Tarik Bapanas Button */}
+                        <Button
+                            variant="outline"
+                            onClick={() => setBapanasModalOpen(true)}
+                            className="gap-2 border-emerald-300 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                        >
+                            <RefreshCw className="size-4" />
+                            <span>Tarik Bapanas</span>
+                        </Button>
 
                         {/* Copy Paste Button */}
                         <Button
@@ -2035,6 +2072,208 @@ export default function ProducerPricesIndex({
                                 </Button>
                             </DialogFooter>
                         </form>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Bapanas Producer Sync Modal */}
+                <Dialog open={bapanasModalOpen} onOpenChange={setBapanasModalOpen}>
+                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-base">
+                                <RefreshCw className="size-4 text-emerald-600" />
+                                Sinkronisasi Harga Produsen Bapanas
+                            </DialogTitle>
+                            <DialogDescription className="text-xs">
+                                Tarik rata-rata harga produsen dari API Panel Harga Bapanas secara manual (rentang tanggal) maupun otomatis harian ke tabel <code className="rounded bg-muted px-1">producer_prices</code>.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-4">
+                            {/* Tarik Manual Rentang Tanggal */}
+                            <div className="rounded-lg border p-3.5 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                                        Tarik Manual Berdasarkan Rentang Tanggal
+                                    </span>
+                                    <Badge variant="outline" className="text-[10px]">
+                                        Maks. 31 Hari
+                                    </Badge>
+                                </div>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div>
+                                        <Label className="text-xs">Dari Tanggal</Label>
+                                        <Input
+                                            type="date"
+                                            value={bapanasStartDate}
+                                            onChange={(e) => setBapanasStartDate(e.target.value)}
+                                            className="mt-1 h-8 text-xs"
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label className="text-xs">Sampai Tanggal</Label>
+                                        <Input
+                                            type="date"
+                                            value={bapanasEndDate}
+                                            onChange={(e) => setBapanasEndDate(e.target.value)}
+                                            className="mt-1 h-8 text-xs"
+                                        />
+                                    </div>
+                                </div>
+                                <Button
+                                    type="button"
+                                    disabled={isSyncingBapanas || !bapanasSync?.has_token}
+                                    onClick={() => {
+                                        setIsSyncingBapanas(true);
+                                        router.post(
+                                            '/producer-prices/bapanas-sync',
+                                            {
+                                                start_date: bapanasStartDate,
+                                                end_date: bapanasEndDate,
+                                            },
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    toast.success('Penarikan data produsen Bapanas selesai.');
+                                                },
+                                                onError: (err) => {
+                                                    toast.error(String(Object.values(err)[0] || 'Gagal menarik data Bapanas.'));
+                                                },
+                                                onFinish: () => setIsSyncingBapanas(false),
+                                            },
+                                        );
+                                    }}
+                                    className="w-full bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700"
+                                >
+                                    {isSyncingBapanas ? (
+                                        <>
+                                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                            Menarik Data...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <RefreshCw className="mr-1.5 size-3.5" />
+                                            Tarik Data Sekarang
+                                        </>
+                                    )}
+                                </Button>
+                                {bapanasSync?.last_auto_sync_summary && (
+                                    <p className="rounded bg-muted/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                                        <strong>Log Terakhir ({bapanasSync.last_auto_sync_at || '-'}):</strong>{' '}
+                                        {bapanasSync.last_auto_sync_summary}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Jadwal Otomatis Harian */}
+                            <div className="rounded-lg border p-3.5 space-y-3">
+                                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
+                                    <Clock className="size-3.5 text-blue-600" />
+                                    Jadwal Tarik Otomatis Harian
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="bapanas-prod-auto" className="text-xs">
+                                        Aktifkan Sinkronisasi Harian Otomatis
+                                    </Label>
+                                    <input
+                                        id="bapanas-prod-auto"
+                                        type="checkbox"
+                                        checked={bapanasAutoEnabled}
+                                        onChange={(e) => setBapanasAutoEnabled(e.target.checked)}
+                                        className="h-4 w-4 accent-emerald-600"
+                                    />
+                                </div>
+                                <div className="flex items-end gap-2">
+                                    <div className="flex-1">
+                                        <Label className="text-xs">Jam Eksekusi (WIB)</Label>
+                                        <Input
+                                            type="time"
+                                            value={bapanasSyncTime}
+                                            onChange={(e) => setBapanasSyncTime(e.target.value)}
+                                            className="mt-1 h-8 text-xs"
+                                        />
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={isSavingBapanasSchedule}
+                                        onClick={() => {
+                                            setIsSavingBapanasSchedule(true);
+                                            router.post(
+                                                '/producer-prices/bapanas-schedule',
+                                                {
+                                                    auto_sync_enabled: bapanasAutoEnabled,
+                                                    sync_time: bapanasSyncTime.slice(0, 5),
+                                                },
+                                                {
+                                                    preserveScroll: true,
+                                                    onSuccess: () => toast.success('Jadwal sinkronisasi produsen disimpan.'),
+                                                    onError: (err) => toast.error(String(Object.values(err)[0] || 'Gagal menyimpan jadwal.')),
+                                                    onFinish: () => setIsSavingBapanasSchedule(false),
+                                                },
+                                            );
+                                        }}
+                                        className="h-8 text-xs"
+                                    >
+                                        {isSavingBapanasSchedule ? 'Menyimpan...' : 'Simpan Jadwal'}
+                                    </Button>
+                                </div>
+                            </div>
+
+                            {/* Token Bearer Produsen */}
+                            <div className="rounded-lg border p-3.5 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
+                                        <KeyRound className="size-3.5 text-amber-600" />
+                                        Token Bearer Produsen
+                                    </span>
+                                    <Badge variant={bapanasSync?.has_token ? 'default' : 'destructive'} className="text-[10px]">
+                                        {bapanasSync?.has_token ? 'Terpasang' : 'Belum Ada'}
+                                    </Badge>
+                                </div>
+                                {bapanasSync?.has_token && (
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Token: <code className="rounded bg-muted px-1">{bapanasSync.token_masked}</code>
+                                        {bapanasSync.token_subject && ` • Sub: ${bapanasSync.token_subject}`}
+                                        {bapanasSync.token_expires_at && ` • Exp: ${bapanasSync.token_expires_at}`}
+                                    </p>
+                                )}
+                                <div className="flex gap-2">
+                                    <Input
+                                        type="password"
+                                        placeholder="Tempel token Bearer baru jika ingin mengganti..."
+                                        value={bapanasTokenInput}
+                                        onChange={(e) => setBapanasTokenInput(e.target.value)}
+                                        className="h-8 text-xs"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isSavingBapanasToken || bapanasTokenInput.trim().length < 20}
+                                        onClick={() => {
+                                            setIsSavingBapanasToken(true);
+                                            router.post(
+                                                '/producer-prices/bapanas-token',
+                                                { token: bapanasTokenInput.trim() },
+                                                {
+                                                    preserveScroll: true,
+                                                    onSuccess: () => {
+                                                        toast.success('Token Bearer produsen diperbarui.');
+                                                        setBapanasTokenInput('');
+                                                    },
+                                                    onError: (err) => toast.error(String(Object.values(err)[0] || 'Gagal menyimpan token.')),
+                                                    onFinish: () => setIsSavingBapanasToken(false),
+                                                },
+                                            );
+                                        }}
+                                        className="h-8 shrink-0 text-xs"
+                                    >
+                                        {isSavingBapanasToken ? 'Menyimpan...' : 'Simpan Token'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
                     </DialogContent>
                 </Dialog>
             </div>

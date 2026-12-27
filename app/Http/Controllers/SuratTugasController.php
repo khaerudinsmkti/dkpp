@@ -81,7 +81,7 @@ class SuratTugasController extends Controller
         $g = str_replace('.', '/', trim((string) $golongan));
 
         if ($p !== '' && $g !== '') {
-            return "{$p} / {$g}";
+            return "{$p} - {$g}";
         }
 
         return $p ?: ($g ?: '-');

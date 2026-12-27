@@ -154,9 +154,15 @@ const rawNavGroups: PermissionAwareNavGroup[] = [
                         moduleKey: 'panel_harga',
                     },
                     {
-                        title: 'Pengaturan Panel',
+                        title: 'Sync Harga Konsumen',
                         href: '/panel-harga',
                         icon: Settings,
+                        moduleKey: 'panel_harga',
+                    },
+                    {
+                        title: 'Sync Harga Produsen',
+                        href: '/panel-harga/produsen',
+                        icon: Wheat,
                         moduleKey: 'panel_harga',
                     },
                     {

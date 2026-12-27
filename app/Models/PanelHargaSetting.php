@@ -35,6 +35,16 @@ use Illuminate\Support\Facades\Crypt;
     'last_auto_sync_ciayumajakuning_date',
     'last_auto_sync_ciayumajakuning_at',
     'last_auto_sync_ciayumajakuning_summary',
+    'producer_api_url',
+    'producer_encrypted_token',
+    'producer_token_masked',
+    'producer_token_expires_at',
+    'producer_token_subject',
+    'auto_sync_producer_enabled',
+    'auto_sync_producer_time',
+    'last_auto_sync_producer_date',
+    'last_auto_sync_producer_at',
+    'last_auto_sync_producer_summary',
     'updated_by',
 ])]
 class PanelHargaSetting extends Model
@@ -42,6 +52,8 @@ class PanelHargaSetting extends Model
     public const DEFAULT_API_URL = 'https://api-panelhargav2.badanpangan.go.id/api/cms/report/eceran/store';
 
     public const DEFAULT_REPORT_API_URL = 'https://api-panelhargav2.badanpangan.go.id/api/cms/report/eceran';
+
+    public const DEFAULT_PRODUCER_REPORT_API_URL = 'https://api-panelhargav2.badanpangan.go.id/api/cms/report/produsen';
 
     protected function casts(): array
     {
@@ -59,6 +71,10 @@ class PanelHargaSetting extends Model
             'auto_sync_ciayumajakuning_enabled' => 'boolean',
             'last_auto_sync_ciayumajakuning_date' => 'date:Y-m-d',
             'last_auto_sync_ciayumajakuning_at' => 'datetime',
+            'producer_token_expires_at' => 'datetime',
+            'auto_sync_producer_enabled' => 'boolean',
+            'last_auto_sync_producer_date' => 'date:Y-m-d',
+            'last_auto_sync_producer_at' => 'datetime',
         ];
     }
 
@@ -75,6 +91,19 @@ class PanelHargaSetting extends Model
 
         try {
             return Crypt::decryptString($this->encrypted_token);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function getDecryptedProducerToken(): ?string
+    {
+        if (! $this->producer_encrypted_token) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($this->producer_encrypted_token);
         } catch (\Throwable) {
             return null;
         }
