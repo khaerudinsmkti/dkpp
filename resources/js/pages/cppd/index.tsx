@@ -229,20 +229,33 @@ export default function CppdAdminIndex({
         }
     };
 
+    // Handle Status Change in Form
+    const handleFormStatusChange = (status: string) => {
+        setFormStatus(status);
+        if (status === 'penyaluran' && !formKecamatan) {
+            const firstKec = territory.kecamatanList[0] || '';
+            setFormKecamatan(firstKec);
+            const firstDesas = territory.desaByKecamatan[firstKec] || [];
+            setFormDesa(firstDesas[0] || '');
+        }
+    };
+
     // Submit Create or Update
     const handleSubmitForm = (e: React.FormEvent) => {
         e.preventDefault();
         setFormErrors({});
 
+        const isKabupatenLevel = formStatus === 'pengadaan' || formStatus === 'addendum';
+
         if (!formTanggal) {
             setFormErrors((prev) => ({ ...prev, tanggal: 'Tanggal wajib diisi' }));
             return;
         }
-        if (!formKecamatan) {
+        if (!isKabupatenLevel && !formKecamatan) {
             setFormErrors((prev) => ({ ...prev, kecamatan: 'Kecamatan wajib dipilih' }));
             return;
         }
-        if (!formDesa) {
+        if (!isKabupatenLevel && !formDesa) {
             setFormErrors((prev) => ({ ...prev, desa: 'Desa wajib dipilih' }));
             return;
         }
@@ -257,8 +270,8 @@ export default function CppdAdminIndex({
         const payload = {
             tanggal: formTanggal,
             status: formStatus,
-            kecamatan: formKecamatan,
-            desa: formDesa,
+            kecamatan: isKabupatenLevel ? '' : formKecamatan,
+            desa: isKabupatenLevel ? '' : formDesa,
             jumlah: parsedJumlah,
             keterangan: formKeterangan || null,
         };
@@ -643,10 +656,18 @@ export default function CppdAdminIndex({
                                                 </Badge>
                                             </td>
                                             <td className="py-3 px-3.5 font-bold text-slate-800 dark:text-slate-200">
-                                                {item.kecamatan}
+                                                {item.status === 'pengadaan' || item.status === 'addendum' ? (
+                                                    <span className="text-slate-400 font-medium">-</span>
+                                                ) : (
+                                                    item.kecamatan || '-'
+                                                )}
                                             </td>
                                             <td className="py-3 px-3.5 font-black text-slate-900 dark:text-white">
-                                                {item.desa}
+                                                {item.status === 'pengadaan' || item.status === 'addendum' ? (
+                                                    <span className="text-slate-400 font-medium">-</span>
+                                                ) : (
+                                                    item.desa || '-'
+                                                )}
                                             </td>
                                             <td className="py-3 px-3.5 text-right font-black text-sm text-slate-900 dark:text-white">
                                                 {formatKg(item.jumlah)}
@@ -771,7 +792,7 @@ export default function CppdAdminIndex({
                                 <Label htmlFor="status" className="text-xs font-bold">
                                     Status Transaksi <span className="text-rose-500">*</span>
                                 </Label>
-                                <Select value={formStatus} onValueChange={setFormStatus}>
+                                <Select value={formStatus} onValueChange={handleFormStatusChange}>
                                     <SelectTrigger className="h-9 text-xs rounded-xl">
                                         <SelectValue placeholder="Pilih status" />
                                     </SelectTrigger>
@@ -787,7 +808,12 @@ export default function CppdAdminIndex({
                             </div>
                         </div>
 
-                        {/* Kecamatan & Desa (Requirement 4 & 5) */}
+                        {/* Kecamatan & Desa (disembunyikan untuk status Pengadaan & Addendum) */}
+                        {formStatus === 'pengadaan' || formStatus === 'addendum' ? (
+                            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-[11px] font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                {formStatus === 'pengadaan' ? 'Pengadaan' : 'Addendum'} CPPD dicatat untuk tingkat <strong>Kabupaten Indramayu</strong> (tidak terikat kecamatan/desa tertentu).
+                            </div>
+                        ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label htmlFor="kecamatan" className="text-xs font-bold">
@@ -841,6 +867,7 @@ export default function CppdAdminIndex({
                                 )}
                             </div>
                         </div>
+                        )}
 
                         {/* Jumlah (kg) */}
                         <div className="space-y-1.5">

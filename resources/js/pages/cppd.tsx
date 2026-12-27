@@ -694,8 +694,8 @@ export default function CppdPublicPage({
                     <td style="text-align:center">${idx + 1}</td>
                     <td style="white-space:nowrap">${tx.tanggal}</td>
                     <td style="text-align:center">${statusLabel}</td>
-                    <td>${tx.kecamatan}</td>
-                    <td>${tx.desa}</td>
+                    <td>${tx.status === 'pengadaan' || tx.status === 'addendum' ? '-' : (tx.kecamatan || '-')}</td>
+                    <td>${tx.status === 'pengadaan' || tx.status === 'addendum' ? '-' : (tx.desa || '-')}</td>
                     <td style="text-align:right;font-weight:bold;white-space:nowrap">${sign}${formatKg(tx.jumlah)}</td>
                     <td>${tx.keterangan || '-'}</td>
                 </tr>
@@ -2079,7 +2079,9 @@ export default function CppdPublicPage({
                                             <div>
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-xs font-black text-slate-900 dark:text-white">
-                                                        Desa {tx.desa}, Kec. {tx.kecamatan}
+                                                        {tx.status === 'pengadaan' || tx.status === 'addendum'
+                                                            ? 'Kabupaten Indramayu'
+                                                            : `Desa ${tx.desa}, Kec. ${tx.kecamatan}`}
                                                     </span>
                                                     <span className="text-[10px] text-slate-400">• {tx.tanggal}</span>
                                                 </div>

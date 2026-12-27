@@ -130,8 +130,8 @@ class CppdController extends Controller
                 'tanggal' => $item->tanggal->format('Y-m-d'),
                 'status' => $item->status,
                 'status_label' => Cppd::STATUSES[$item->status] ?? ucfirst($item->status),
-                'kecamatan' => $item->kecamatan,
-                'desa' => $item->desa,
+                'kecamatan' => in_array($item->status, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true) ? '' : $item->kecamatan,
+                'desa' => in_array($item->status, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true) ? '' : $item->desa,
                 'jumlah' => (float) $item->jumlah,
                 'keterangan' => $item->keterangan,
             ]);
@@ -284,8 +284,8 @@ class CppdController extends Controller
                 'tanggal' => $item->tanggal->format('Y-m-d'),
                 'status' => $item->status,
                 'status_label' => Cppd::STATUSES[$item->status] ?? ucfirst($item->status),
-                'kecamatan' => $item->kecamatan,
-                'desa' => $item->desa,
+                'kecamatan' => in_array($item->status, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true) ? '' : $item->kecamatan,
+                'desa' => in_array($item->status, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true) ? '' : $item->desa,
                 'jumlah' => (float) $item->jumlah,
                 'keterangan' => $item->keterangan,
                 'created_by_name' => $item->createdBy?->name,
@@ -349,15 +349,21 @@ class CppdController extends Controller
         $validated = $request->validate([
             'tanggal' => ['required', 'date'],
             'status' => ['required', 'string', 'in:pengadaan,penyaluran,addendum'],
-            'kecamatan' => ['required', 'string', 'max:100'],
-            'desa' => ['required', 'string', 'max:100'],
+            'kecamatan' => ['required_if:status,penyaluran', 'nullable', 'string', 'max:100'],
+            'desa' => ['required_if:status,penyaluran', 'nullable', 'string', 'max:100'],
             'jumlah' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $validated['kecamatan'] = strtoupper(trim($validated['kecamatan']));
-        $validated['desa'] = strtoupper(trim($validated['desa']));
-        $validated['status'] = Cppd::normalizeStatus($validated['status']);
+        $normalizedStatus = Cppd::normalizeStatus($validated['status']);
+        $isKabupatenLevel = in_array($normalizedStatus, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true);
+        $validated['status'] = $normalizedStatus;
+        $validated['kecamatan'] = $isKabupatenLevel
+            ? ''
+            : strtoupper(trim((string) ($validated['kecamatan'] ?? '')));
+        $validated['desa'] = $isKabupatenLevel
+            ? ''
+            : strtoupper(trim((string) ($validated['desa'] ?? '')));
         $validated['created_by'] = Auth::id();
 
         Cppd::create($validated);
@@ -373,15 +379,21 @@ class CppdController extends Controller
         $validated = $request->validate([
             'tanggal' => ['required', 'date'],
             'status' => ['required', 'string', 'in:pengadaan,penyaluran,addendum'],
-            'kecamatan' => ['required', 'string', 'max:100'],
-            'desa' => ['required', 'string', 'max:100'],
+            'kecamatan' => ['required_if:status,penyaluran', 'nullable', 'string', 'max:100'],
+            'desa' => ['required_if:status,penyaluran', 'nullable', 'string', 'max:100'],
             'jumlah' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $validated['kecamatan'] = strtoupper(trim($validated['kecamatan']));
-        $validated['desa'] = strtoupper(trim($validated['desa']));
-        $validated['status'] = Cppd::normalizeStatus($validated['status']);
+        $normalizedStatus = Cppd::normalizeStatus($validated['status']);
+        $isKabupatenLevel = in_array($normalizedStatus, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true);
+        $validated['status'] = $normalizedStatus;
+        $validated['kecamatan'] = $isKabupatenLevel
+            ? ''
+            : strtoupper(trim((string) ($validated['kecamatan'] ?? '')));
+        $validated['desa'] = $isKabupatenLevel
+            ? ''
+            : strtoupper(trim((string) ($validated['desa'] ?? '')));
 
         $cppd->update($validated);
 
@@ -506,8 +518,8 @@ class CppdController extends Controller
                 'tanggal' => $item->tanggal->format('Y-m-d'),
                 'status' => $item->status,
                 'status_label' => Cppd::STATUSES[$item->status] ?? ucfirst($item->status),
-                'kecamatan' => $item->kecamatan,
-                'desa' => $item->desa,
+                'kecamatan' => in_array($item->status, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true) ? '' : $item->kecamatan,
+                'desa' => in_array($item->status, [Cppd::STATUS_PENGADAAN, Cppd::STATUS_ADDENDUM], true) ? '' : $item->desa,
                 'jumlah' => (float) $item->jumlah,
                 'keterangan' => $item->keterangan,
             ])
