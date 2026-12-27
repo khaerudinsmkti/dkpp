@@ -83,7 +83,7 @@ export default function GpmMap({
     const [baseMapMode, setBaseMapMode] = useState<'street' | 'satellite' | 'osm'>('satellite');
     const [showBoundaries, setShowBoundaries] = useState<boolean>(true);
     const [showKecamatanBoundaries, setShowKecamatanBoundaries] = useState<boolean>(true);
-    const [showLabels, setShowLabels] = useState<boolean>(true);
+    const [showLabels, setShowLabels] = useState<boolean>(false);
     const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
     const [geoJsonData, setGeoJsonData] = useState<any>(null);
     const [kecamatanGeoJsonData, setKecamatanGeoJsonData] = useState<any>(null);

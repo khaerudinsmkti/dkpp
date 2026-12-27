@@ -778,28 +778,7 @@ export default function PortalNavbar({ activePage }: PortalNavbarProps) {
                                             )}
                                         </Link>
 
-                                        {/* Submenu 3: Distribusi Pangan */}
-                                        <Link
-                                            href="/distribusi-pangan"
-                                            onClick={() => setMobileMenuOpen(false)}
-                                            className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-                                                isDistribusiActive
-                                                    ? 'text-[#006565] bg-emerald-50 border border-emerald-500/20 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                                    : 'text-slate-700 hover:bg-white hover:text-[#006565] dark:text-slate-300 dark:hover:bg-slate-700'
-                                            }`}
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <Navigation className="h-4 w-4 text-[#006565] dark:text-emerald-400" />
-                                                <span>Distribusi Pangan (Peta Indonesia)</span>
-                                            </div>
-                                            {isDistribusiActive && (
-                                                <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[10px] font-black text-emerald-900 dark:bg-emerald-800 dark:text-emerald-100">
-                                                    Aktif
-                                                </span>
-                                            )}
-                                        </Link>
-
-                                        {/* Submenu 4: Harga Konsumen */}
+                                        {/* Submenu 3: Harga Konsumen */}
                                         <Link
                                             href="/harga-konsumen"
                                             onClick={() => setMobileMenuOpen(false)}
