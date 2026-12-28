@@ -20,9 +20,10 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -429,104 +430,111 @@ export default function CommoditiesIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-amber-600 text-white shadow-sm">
-                                <Wheat className="size-5" />
-                            </div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                Kelola Komoditas Pangan
-                            </h1>
-                        </div>
-                        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                            Manajemen master data komoditas pangan yang dipantau (tambah, ubah, dan hapus komoditas).
-                        </p>
-                    </div>
+                <AdminMiniHero
+                    icon={<Wheat className="size-5" />}
+                    title="Kelola Komoditas Pangan"
+                    subtitle="Manajemen master data komoditas pangan yang dipantau (tambah, ubah, dan hapus komoditas)."
+                    actions={
+                        <>
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={consumerPricesIndex.url()}>
+                                    <ShoppingBag className="size-4" />
+                                    Harga Konsumen
+                                </Link>
+                            </Button>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
-                        >
-                            <Link href={consumerPricesIndex.url()}>
-                                <ShoppingBag className="size-4" />
-                                Harga Konsumen
-                            </Link>
-                        </Button>
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={hetsIndex.url()}>
+                                    <Scale className="size-4" />
+                                    Kelola HET
+                                </Link>
+                            </Button>
 
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-blue-300 text-blue-800 hover:bg-blue-50 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-950/50"
-                        >
-                            <Link href={hetsIndex.url()}>
-                                <Scale className="size-4" />
-                                Kelola HET
-                            </Link>
-                        </Button>
-
-                        <Button
-                            onClick={handleOpenCreate}
-                            className="gap-2 bg-amber-600 text-white shadow-sm hover:bg-amber-700 dark:bg-amber-600 dark:hover:bg-amber-700"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Komoditas Baru
-                        </Button>
-                    </div>
-                </div>
+                            <Button
+                                onClick={handleOpenCreate}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Komoditas Baru
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Statistics Overview */}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Total Komoditas</CardTitle>
-                            <Wheat className="size-4 text-amber-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{statistics.total_commodities}</div>
+                    <Card className="flex flex-col justify-between rounded-2xl border-sidebar-border/70 p-5 shadow-xs dark:border-sidebar-border">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
+                                Total Komoditas
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+                                <Wheat className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black">{statistics.total_commodities}</div>
                             <p className="mt-1 text-xs text-neutral-500">Komoditas dalam sistem</p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Komoditas Aktif</CardTitle>
-                            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-sidebar-border/70 p-5 shadow-xs dark:border-sidebar-border">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
+                                Komoditas Aktif
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                <CheckCircle2 className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
                                 {statistics.active_count}
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">Tampil di form input harga</p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Komoditas Nonaktif</CardTitle>
-                            <XCircle className="size-4 text-neutral-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-neutral-600 dark:text-neutral-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-sidebar-border/70 p-5 shadow-xs dark:border-sidebar-border">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
+                                Komoditas Nonaktif
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                                <XCircle className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-neutral-600 dark:text-neutral-400">
                                 {statistics.inactive_count}
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">Diarsipkan / tidak dipantau</p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Kategori Terdaftar</CardTitle>
-                            <Layers className="size-4 text-blue-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-sidebar-border/70 p-5 shadow-xs dark:border-sidebar-border">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
+                                Kategori Terdaftar
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                                <Layers className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
                                 {statistics.total_categories}
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">Kelompok komoditas pangan</p>
-                        </CardContent>
+                        </div>
                     </Card>
                 </div>
 

@@ -18,6 +18,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -259,42 +260,33 @@ export default function HetsIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-                                <Scale className="size-5" />
-                            </div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                Kelola Harga Eceran Tertinggi (HET)
-                            </h1>
-                        </div>
-                        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                            Pengaturan HET dinamis per komoditas pangan. Setiap penetapan memiliki tanggal berlaku resmi untuk menjaga integritas data harga historis.
-                        </p>
-                    </div>
+                <AdminMiniHero
+                    icon={<Scale className="h-5 w-5" />}
+                    title="Kelola Harga Eceran Tertinggi (HET)"
+                    subtitle="Pengaturan HET dinamis per komoditas pangan. Setiap penetapan memiliki tanggal berlaku resmi untuk menjaga integritas data harga historis."
+                    actions={
+                        <>
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Link href={consumerPricesIndex.url()}>
+                                    <ShoppingBag className="size-4" />
+                                    Ke Modul Harga Konsumen
+                                </Link>
+                            </Button>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
-                        >
-                            <Link href={consumerPricesIndex.url()}>
-                                <ShoppingBag className="size-4" />
-                                Ke Modul Harga Konsumen
-                            </Link>
-                        </Button>
-
-                        <Button
-                            onClick={() => handleOpenAdd()}
-                            className="gap-2 bg-blue-600 text-white shadow-sm hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
-                        >
-                            <Plus className="size-4" />
-                            Tambah / Update HET Baru
-                        </Button>
-                    </div>
-                </div>
+                            <Button
+                                onClick={() => handleOpenAdd()}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                Tambah / Update HET Baru
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Explanatory Rule Banner */}
                 <div className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-4 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
@@ -307,23 +299,27 @@ export default function HetsIndex({
                 {/* Statistics Overview */}
                 <div className="grid gap-4 sm:grid-cols-3">
                     <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Total Komoditas</CardTitle>
-                            <Layers className="size-4 text-neutral-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{statistics.total_commodities}</div>
+                        <CardContent className="flex flex-col justify-between p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">Total Komoditas</span>
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                                    <Layers className="size-4" />
+                                </span>
+                            </div>
+                            <div className="mt-2 text-2xl font-bold">{statistics.total_commodities}</div>
                             <p className="mt-1 text-xs text-neutral-500">Komoditas pangan yang dipantau</p>
                         </CardContent>
                     </Card>
 
                     <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">HET Aktif Terdefinisi</CardTitle>
-                            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                        <CardContent className="flex flex-col justify-between p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">HET Aktif Terdefinisi</span>
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                    <CheckCircle2 className="size-4" />
+                                </span>
+                            </div>
+                            <div className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                                 {statistics.configured_count} / {statistics.total_commodities}
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">Memiliki dasar acuan harga per hari ini</p>
@@ -331,12 +327,14 @@ export default function HetsIndex({
                     </Card>
 
                     <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Total Riwayat Versi Regulasi</CardTitle>
-                            <History className="size-4 text-blue-600 dark:text-blue-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                        <CardContent className="flex flex-col justify-between p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">Total Riwayat Versi Regulasi</span>
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                                    <History className="size-4" />
+                                </span>
+                            </div>
+                            <div className="mt-2 text-2xl font-bold text-blue-600 dark:text-blue-400">
                                 {statistics.total_revisions}
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">Catatan perubahan & relaksasi HET</p>

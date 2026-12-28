@@ -13,6 +13,7 @@ import {
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -197,64 +198,54 @@ export default function PanelHargaProdusenIndex({
 
             <div className="space-y-6 p-4 md:p-6">
                 {/* Header */}
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            {breadcrumbs.map((b, i) => (
-                                <React.Fragment key={b.title}>
-                                    {i > 0 && <span>/</span>}
-                                    <span>{b.title}</span>
-                                </React.Fragment>
-                            ))}
-                        </div>
-                        <h1 className="mt-1 flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl">
-                            <Wheat className="h-6 w-6 text-emerald-600" />
-                            Sinkronisasi Harga Produsen Bapanas
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
-                            Tarik otomatis harian dan tarik manual rentang
-                            tanggal dari API Bapanas ke tabel{' '}
-                            <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                <AdminMiniHero
+                    icon={<Wheat className="h-5 w-5" />}
+                    title="Sinkronisasi Harga Produsen Bapanas"
+                    subtitle={
+                        <>
+                            Tarik otomatis harian dan tarik manual rentang tanggal dari API Bapanas ke tabel{' '}
+                            <code className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-xs text-white">
                                 producer_prices
                             </code>
                             .
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5">
-                        <span className="text-xs font-medium text-muted-foreground">
-                            Rentang:
-                        </span>
-                        <Input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="h-8 w-[140px] text-xs"
-                        />
-                        <span className="text-xs text-muted-foreground">
-                            s.d.
-                        </span>
-                        <Input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="h-8 w-[140px] text-xs"
-                        />
-                        <Button
-                            size="sm"
-                            onClick={handleSync}
-                            disabled={syncing || !bapanasSync.has_token}
-                            className="h-8 bg-emerald-600 text-white hover:bg-emerald-700"
-                        >
-                            {syncing ? (
-                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                            )}
-                            {syncing ? 'Menarik Data...' : 'Tarik Data Sekarang'}
-                        </Button>
-                    </div>
-                </div>
+                        </>
+                    }
+                    actions={
+                        <>
+                            <span className="text-xs font-semibold text-emerald-50/90">
+                                Rentang:
+                            </span>
+                            <Input
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                className="h-9 w-[145px] rounded-xl border-white/30 bg-white/95 text-xs font-semibold text-slate-900"
+                            />
+                            <span className="text-xs text-emerald-50/90">
+                                s.d.
+                            </span>
+                            <Input
+                                type="date"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                                className="h-9 w-[145px] rounded-xl border-white/30 bg-white/95 text-xs font-semibold text-slate-900"
+                            />
+                            <Button
+                                size="sm"
+                                onClick={handleSync}
+                                disabled={syncing || !bapanasSync.has_token}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                {syncing ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                )}
+                                {syncing ? 'Menarik Data...' : 'Tarik Data Sekarang'}
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Summary Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

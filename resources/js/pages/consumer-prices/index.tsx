@@ -29,6 +29,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -828,64 +829,55 @@ export default function ConsumerPricesIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <div className="flex size-10 items-center justify-center rounded-lg bg-[#7C3AED] text-white shadow-xs">
-                                <ShoppingBag className="size-5" />
-                            </div>
-                            <h1 className="font-headline text-2xl sm:text-[32px] sm:leading-[40px] font-bold tracking-tight text-foreground">
-                                Modul Harga Konsumen
-                            </h1>
-                        </div>
-                        <p className="mt-1.5 text-sm text-muted-foreground leading-[22px]">
-                            Pencatatan harian 25 komoditas pangan strategis per pasar dengan perbandingan otomatis terhadap HET dinamis yang berlaku.
-                        </p>
-                    </div>
+                <AdminMiniHero
+                    icon={<ShoppingBag className="h-5 w-5" />}
+                    title="Modul Harga Konsumen"
+                    subtitle="Pencatatan harian 25 komoditas pangan strategis per pasar dengan perbandingan otomatis terhadap HET dinamis yang berlaku."
+                    actions={
+                        <>
+                            <Button
+                                variant="secondary"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Link href={hetsIndex.url()}>
+                                    <Scale className="size-4" />
+                                    Kelola HET Komoditas
+                                </Link>
+                            </Button>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <Button
-                            variant="secondary"
-                            asChild
-                            className="gap-2"
-                        >
-                            <Link href={hetsIndex.url()}>
-                                <Scale className="size-4" />
-                                Kelola HET Komoditas
-                            </Link>
-                        </Button>
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setImportDate(currentDate);
+                                    setImportMarketId(currentMarketId);
+                                    setImportModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Upload className="size-4" />
+                                Import Excel
+                            </Button>
 
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setImportDate(currentDate);
-                                setImportMarketId(currentMarketId);
-                                setImportModalOpen(true);
-                            }}
-                            className="gap-2"
-                        >
-                            <Upload className="size-4 text-[#7C3AED]" />
-                            Import Excel
-                        </Button>
+                            <Button
+                                variant="outline"
+                                onClick={handleOpenPasteModal}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <ClipboardPaste className="size-4" />
+                                Copy-Paste Excel
+                            </Button>
 
-                        <Button
-                            variant="outline"
-                            onClick={handleOpenPasteModal}
-                            className="gap-2"
-                        >
-                            <ClipboardPaste className="size-4 text-[#0D9488]" />
-                            Copy-Paste Excel
-                        </Button>
-
-                        <Button
-                            onClick={handleOpenBulk}
-                            className="gap-2 shadow-xs"
-                        >
-                            <FileSpreadsheet className="size-4" />
-                            Input Cepat (25 Komoditas)
-                        </Button>
-                    </div>
-                </div>
+                            <Button
+                                onClick={handleOpenBulk}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <FileSpreadsheet className="size-4" />
+                                Input Cepat (25 Komoditas)
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* HET Dynamic Information Alert */}
                 <div className="flex items-start gap-3.5 rounded-xl border border-blue-200 bg-[#EFF6FF] p-4 text-blue-900 shadow-xs dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">

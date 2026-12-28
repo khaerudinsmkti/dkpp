@@ -29,6 +29,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -993,33 +994,20 @@ export default function SuratTugasIndex({
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 md:p-6">
                 {/* HEADER BANNER */}
-                <div className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-r from-[#005555] via-[#006565] to-[#007a7a] p-5 text-white shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-start gap-3.5">
-                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur-xs">
-                                <FileText className="size-6 text-white" />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <h1 className="text-lg font-extrabold tracking-tight md:text-xl">
-                                        Surat Tugas (SPT)
-                                    </h1>
-                                    <Badge className="bg-white/20 text-[10px] font-bold text-white hover:bg-white/25">
-                                        DKPP Indramayu
-                                    </Badge>
-                                </div>
-                                <p className="mt-0.5 text-xs text-teal-100 md:text-sm">
-                                    Pembuatan Surat Perintah Tugas dengan pilihan dasar surat,
-                                    penandatangan dari database Kepala Dinas atau input manual,
-                                    serta upload tanda tangan.
-                                </p>
-                            </div>
-                        </div>
-
+                <AdminMiniHero
+                    icon={<FileText className="h-5 w-5" />}
+                    title="Surat Tugas (SPT)"
+                    subtitle="Pembuatan Surat Perintah Tugas dengan pilihan dasar surat, penandatangan dari database Kepala Dinas atau input manual, serta upload tanda tangan."
+                    badge={
+                        <Badge className="border border-white/25 bg-white/20 text-[11px] font-bold text-white hover:bg-white/25">
+                            DKPP Indramayu
+                        </Badge>
+                    }
+                    actions={
                         <Button
                             type="button"
                             onClick={() => setIsFormExpanded((v) => !v)}
-                            className="gap-1.5 bg-white font-bold text-[#006565] shadow-xs hover:bg-teal-50"
+                            className="h-9 gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#006565] shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
                         >
                             {isFormExpanded ? (
                                 <>
@@ -1033,8 +1021,8 @@ export default function SuratTugasIndex({
                                 </>
                             )}
                         </Button>
-                    </div>
-                </div>
+                    }
+                />
 
                 {/* FORM BUAT SURAT TUGAS */}
                 {isFormExpanded && (

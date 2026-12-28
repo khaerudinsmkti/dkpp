@@ -33,6 +33,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import {
     LhpdModal,
@@ -2304,21 +2305,15 @@ export default function SppdDalamKotaIndex({
                 {/* ========================================================= */}
                 {/* HEADER SECTION                                            */}
                 {/* ========================================================= */}
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                            <Briefcase className="size-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl dark:text-neutral-100">
-                                Modul SPPD Dalam Kota &amp; Master Perjalanan Dinas
-                            </h1>
-                            <p className="text-xs text-neutral-500 sm:text-sm dark:text-neutral-400">
-                                Data SPPD dikelompokkan per Batch. Klik baris Batch pada tabel untuk melihat daftar rincian SPPD, serta unduh PDF <strong>SPT</strong> &amp; <strong>SPTJB</strong>.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                <AdminMiniHero
+                    icon={<Briefcase className="h-5 w-5" />}
+                    title="Modul SPPD Dalam Kota & Master Perjalanan Dinas"
+                    subtitle={
+                        <>
+                            Data SPPD dikelompokkan per Batch. Klik baris Batch pada tabel untuk melihat daftar rincian SPPD, serta unduh PDF <strong>SPT</strong> &amp; <strong>SPTJB</strong>.
+                        </>
+                    }
+                />
 
                 {/* ========================================================= */}
                 {/* KPI SUMMARY CARDS (COMPACT & MODERN)                      */}

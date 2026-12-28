@@ -27,6 +27,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -714,57 +715,50 @@ export default function HargaPanganIndex({
 
             <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
                 {/* HEADER */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-11 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                            <Table2 className="size-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                Harga Pangan Harian (Panel Bapanas)
-                            </h1>
-                            <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                                Tabel harga eceran 27 komoditas per pedagang — edit langsung di tabel, salin dari hari sebelumnya, dan kirim langsung ke API Bapanas.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs dark:border-teal-900 dark:bg-teal-950/40">
-                            <Clock className="size-4 shrink-0 text-[#006565] dark:text-teal-300" />
+                <AdminMiniHero
+                    icon={<Table2 className="h-5 w-5" />}
+                    title="Harga Pangan Harian (Panel Bapanas)"
+                    subtitle="Tabel harga eceran 27 komoditas per pedagang — edit langsung di tabel, salin dari hari sebelumnya, dan kirim langsung ke API Bapanas."
+                    badge={
+                        <div className="flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs text-white backdrop-blur-xs">
+                            <Clock className="size-4 shrink-0 text-emerald-200" />
                             <div className="leading-tight">
-                                <div className="font-mono text-sm font-extrabold text-[#006565] dark:text-teal-300">
+                                <div className="font-mono text-sm font-extrabold text-white">
                                     {wibClock.timeLabel} WIB
                                 </div>
-                                <div className="text-[10.5px] font-medium text-neutral-600 dark:text-neutral-400">
+                                <div className="text-[10.5px] font-medium text-emerald-50/80">
                                     {wibClock.dateLabel}
                                 </div>
                             </div>
                         </div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            asChild
-                            className="h-9 gap-1.5 text-xs font-bold"
-                        >
-                            <Link href="/panel-harga">
-                                <KeyRound className="size-4 text-[#006565]" />
-                                Token &amp; Log API
-                            </Link>
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            asChild
-                            className="h-9 gap-1.5 border-teal-300 text-xs font-bold text-[#006565] hover:bg-teal-50"
-                        >
-                            <a href={`/harga-pangan/export?date=${selectedDate}`}>
-                                <Download className="size-4" />
-                                Export Excel
-                            </a>
-                        </Button>
-                    </div>
-                </div>
+                    }
+                    actions={
+                        <>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Link href="/panel-harga">
+                                    <KeyRound className="size-4" />
+                                    Token &amp; Log API
+                                </Link>
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <a href={`/harga-pangan/export?date=${selectedDate}`}>
+                                    <Download className="size-4" />
+                                    Export Excel
+                                </a>
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* ALERT TOKEN */}
                 {(!tokenStatus.has_token || tokenStatus.token_is_expired) && (

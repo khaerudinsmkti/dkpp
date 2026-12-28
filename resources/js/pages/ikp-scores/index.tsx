@@ -406,62 +406,68 @@ export default function IkpScoresIndex({ scores, filters, statistics }: PageProp
         <div className="space-y-6 p-4 sm:p-6 lg:p-8">
             <Head title="Kelola Indeks Ketahanan Pangan (IKP)" />
 
-            {/* Header Section */}
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-[#006565] dark:bg-emerald-950/50 dark:text-emerald-400">
-                            <ShieldCheck className="h-5 w-5" />
+            {/* Mini Hero Header Section */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#006565] via-[#00756e] to-teal-700 p-5 sm:p-6 text-white shadow-lg shadow-[#006565]/15">
+                <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-10 left-1/3 h-28 w-28 rounded-full bg-emerald-300/15 blur-xl" />
+
+                <div className="relative flex flex-col gap-4">
+                    <div className="flex items-start sm:items-center gap-3.5">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 border border-white/20 text-white backdrop-blur-xs shadow-sm">
+                            <ShieldCheck className="h-5 w-5 stroke-[2.2]" />
                         </span>
-                        <div>
-                            <h1 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+                        <div className="min-w-0">
+                            <h1 className="text-lg font-black tracking-tight text-white sm:text-2xl">
                                 Kelola Indeks Ketahanan Pangan (IKP)
                             </h1>
-                            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-emerald-50/90 sm:text-sm">
                                 Manajemen capaian tahunan Nilai IKP dan Target Renstra Kabupaten Indramayu
                             </p>
                         </div>
                     </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                        href="/ikp"
-                        target="_blank"
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#006565] hover:text-[#006565] transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                        <ExternalLink className="h-4 w-4" />
-                        <span>Halaman Publik IKP</span>
-                    </Link>
-                    <Button
-                        onClick={openCreateModal}
-                        className="gap-2 rounded-xl bg-gradient-to-r from-[#006565] to-emerald-700 text-xs font-bold text-white shadow-md shadow-[#006565]/20 hover:shadow-lg hover:shadow-[#006565]/30 cursor-pointer"
-                    >
-                        <Plus className="h-4 w-4" />
-                        <span>Tambah Data IKP</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2 border-t border-white/15 pt-3.5">
+                        <Link
+                            href="/ikp"
+                            target="_blank"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/20 transition-all"
+                        >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>Halaman Publik IKP</span>
+                        </Link>
+                        <Button
+                            onClick={openCreateModal}
+                            size="sm"
+                            className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                        >
+                            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                            <span>Tambah Data IKP</span>
+                        </Button>
+                    </div>
                 </div>
             </div>
 
             {/* Statistics Cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                             IKP Terkini ({statistics.latest_year})
-                        </CardTitle>
-                        <ShieldCheck className="h-4 w-4 text-[#006565] dark:text-emerald-400" />
-                    </CardHeader>
-                    <CardContent>
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#006565] dark:bg-teal-950/60 dark:text-emerald-400">
+                            <ShieldCheck className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <div className="mt-3">
                         <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-black text-slate-900 dark:text-white">
+                            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                                 {statistics.latest_nilai_ikp.toFixed(2)}
                             </span>
                             <span className="text-xs font-semibold text-slate-500">
                                 Target: {statistics.latest_target_renstra.toFixed(2)}
                             </span>
                         </div>
-                        <div className="mt-2 flex items-center gap-1.5">
+                        <div className="mt-1.5 flex items-center gap-1.5">
                             {statistics.latest_nilai_ikp >= statistics.latest_target_renstra ? (
                                 <Badge className="gap-1 bg-emerald-50 text-[10px] font-bold text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800">
                                     <TrendingUp className="h-3 w-3" />
@@ -478,35 +484,39 @@ export default function IkpScoresIndex({ scores, filters, statistics }: PageProp
                                 </Badge>
                             )}
                         </div>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <Card className="flex flex-col justify-between rounded-2xl border-emerald-200/80 bg-white p-5 shadow-xs dark:border-emerald-900/50 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                             Rata-Rata IKP
-                        </CardTitle>
-                        <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-slate-900 dark:text-white">
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                            <TrendingUp className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <div className="mt-3">
+                        <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                             {statistics.avg_score.toFixed(2)}
                         </div>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             Target Renstra Rata-rata: {statistics.avg_target.toFixed(2)}
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <Card className="flex flex-col justify-between rounded-2xl border-teal-200/80 bg-white p-5 shadow-xs dark:border-teal-900/50 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#006565] dark:text-emerald-400">
                             Capaian Target Renstra
-                        </CardTitle>
-                        <CheckCircle2 className="h-4 w-4 text-[#006565] dark:text-emerald-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-slate-900 dark:text-white">
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#006565] dark:bg-teal-950/60 dark:text-emerald-400">
+                            <CheckCircle2 className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <div className="mt-3">
+                        <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                             {statistics.achieved_count} / {statistics.total_years} Tahun
                         </div>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -514,19 +524,21 @@ export default function IkpScoresIndex({ scores, filters, statistics }: PageProp
                                 ? `${Math.round((statistics.achieved_count / statistics.total_years) * 100)}% tahun melampaui target`
                                 : 'Belum ada data'}
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                             Rentang Nilai
-                        </CardTitle>
-                        <ShieldCheck className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                    </CardHeader>
-                    <CardContent>
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+                            <ShieldCheck className="h-4 w-4" />
+                        </span>
+                    </div>
+                    <div className="mt-3">
                         <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-black text-slate-900 dark:text-white">
+                            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                                 {statistics.max_score.toFixed(2)}
                             </span>
                             <span className="text-xs text-slate-500">
@@ -536,7 +548,7 @@ export default function IkpScoresIndex({ scores, filters, statistics }: PageProp
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             Dari total {statistics.total_years} tahun data terekam
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
             </div>
 

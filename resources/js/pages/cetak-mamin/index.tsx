@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -465,28 +466,16 @@ export default function CetakMaminIndex({
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 md:p-6">
                 {/* HEADER BANNER */}
-                <div className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-r from-[#005555] via-[#006565] to-[#007a7a] p-5 text-white shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-start gap-3.5">
-                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur-xs">
-                                <Printer className="size-6 text-white" />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <h1 className="text-base font-extrabold tracking-tight sm:text-lg">
-                                        Cetak dan Mamin (SPTJB)
-                                    </h1>
-                                    <Badge className="bg-white/20 text-[10px] font-bold text-white hover:bg-white/25">
-                                        DKPP Indramayu
-                                    </Badge>
-                                </div>
-                                <p className="mt-0.5 text-xs text-teal-100 md:text-sm">
-                                    Pembuatan Surat Pernyataan Tanggung Jawab Belanja (SPTJB) untuk belanja Bahan Cetak, Mamin Biasa (Rapat), dan Mamin Lapangan.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <AdminMiniHero
+                    icon={<Printer className="h-5 w-5" />}
+                    title="Cetak dan Mamin (SPTJB)"
+                    subtitle="Pembuatan Surat Pernyataan Tanggung Jawab Belanja (SPTJB) untuk belanja Bahan Cetak, Mamin Biasa (Rapat), dan Mamin Lapangan."
+                    badge={
+                        <Badge className="border border-white/25 bg-white/20 text-[11px] font-bold text-white hover:bg-white/25">
+                            DKPP Indramayu
+                        </Badge>
+                    }
+                />
 
                 {/* STAT CARDS */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

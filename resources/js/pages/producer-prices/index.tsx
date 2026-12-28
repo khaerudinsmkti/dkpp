@@ -31,6 +31,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -772,123 +773,115 @@ export default function ProducerPricesIndex({
                 {/* ============================================================== */}
                 {/* 1. HEADER SECTION                                              */}
                 {/* ============================================================== */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <div className="flex size-10 items-center justify-center rounded-xl bg-amber-600 text-white shadow-md shadow-amber-600/20">
-                                <Wheat className="size-5" />
-                            </div>
-                            <div>
-                                <h1 className="font-headline text-2xl sm:text-[30px] font-extrabold tracking-tight text-foreground">
-                                    Modul Harga Produsen
-                                </h1>
-                                <p className="text-xs sm:text-sm text-muted-foreground">
-                                    Pencatatan 6 komoditas pangan strategis di tingkat produsen (petani, penggilingan &amp; peternak) Kabupaten Indramayu.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Download Template Dropdown */}
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="gap-2 text-xs font-semibold">
-                                    <Download className="size-4" />
-                                    <span>Unduh Template</span>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                                <DropdownMenuLabel className="text-xs font-bold text-slate-500">
-                                    Pilih Format Template
-                                </DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem asChild>
-                                    <a
-                                        href={templateProducerAction.url({ query: { format: 'xlsx', days: 1, date: currentDate } })}
-                                        className="flex items-center gap-2 text-xs cursor-pointer"
+                <AdminMiniHero
+                    icon={<Wheat className="h-5 w-5" />}
+                    title="Modul Harga Produsen"
+                    subtitle="Pencatatan 6 komoditas pangan strategis di tingkat produsen (petani, penggilingan & peternak) Kabupaten Indramayu."
+                    actions={
+                        <>
+                            {/* Download Template Dropdown */}
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                                     >
-                                        <FileSpreadsheet className="size-4 text-emerald-600" />
-                                        <span>Template Harian (.xlsx)</span>
-                                    </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <a
-                                        href={templateProducerAction.url({ query: { format: 'xlsx', days: 7, period: 'weekly', date: currentDate } })}
-                                        className="flex items-center gap-2 text-xs cursor-pointer"
-                                    >
-                                        <FileSpreadsheet className="size-4 text-emerald-600" />
-                                        <span>Template Mingguan 7 Hari (.xlsx)</span>
-                                    </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <a
-                                        href={templateProducerAction.url({ query: { format: 'xlsx', days: 30, period: 'monthly', date: currentDate } })}
-                                        className="flex items-center gap-2 text-xs cursor-pointer"
-                                    >
-                                        <FileSpreadsheet className="size-4 text-emerald-600" />
-                                        <span>Template Bulanan 30 Hari (.xlsx)</span>
-                                    </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem asChild>
-                                    <a
-                                        href={templateProducerAction.url({ query: { format: 'csv', days: 1, date: currentDate } })}
-                                        className="flex items-center gap-2 text-xs cursor-pointer"
-                                    >
-                                        <FileText className="size-4 text-blue-600" />
-                                        <span>Template Format CSV (.csv)</span>
-                                    </a>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                                        <Download className="size-4" />
+                                        <span>Unduh Template</span>
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-56">
+                                    <DropdownMenuLabel className="text-xs font-bold text-slate-500">
+                                        Pilih Format Template
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href={templateProducerAction.url({ query: { format: 'xlsx', days: 1, date: currentDate } })}
+                                            className="flex items-center gap-2 text-xs cursor-pointer"
+                                        >
+                                            <FileSpreadsheet className="size-4 text-emerald-600" />
+                                            <span>Template Harian (.xlsx)</span>
+                                        </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href={templateProducerAction.url({ query: { format: 'xlsx', days: 7, period: 'weekly', date: currentDate } })}
+                                            className="flex items-center gap-2 text-xs cursor-pointer"
+                                        >
+                                            <FileSpreadsheet className="size-4 text-emerald-600" />
+                                            <span>Template Mingguan 7 Hari (.xlsx)</span>
+                                        </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href={templateProducerAction.url({ query: { format: 'xlsx', days: 30, period: 'monthly', date: currentDate } })}
+                                            className="flex items-center gap-2 text-xs cursor-pointer"
+                                        >
+                                            <FileSpreadsheet className="size-4 text-emerald-600" />
+                                            <span>Template Bulanan 30 Hari (.xlsx)</span>
+                                        </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href={templateProducerAction.url({ query: { format: 'csv', days: 1, date: currentDate } })}
+                                            className="flex items-center gap-2 text-xs cursor-pointer"
+                                        >
+                                            <FileText className="size-4 text-blue-600" />
+                                            <span>Template Format CSV (.csv)</span>
+                                        </a>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
 
-                        {/* Tarik Bapanas Button */}
-                        <Button
-                            variant="outline"
-                            onClick={() => setBapanasModalOpen(true)}
-                            className="gap-2 border-emerald-300 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                        >
-                            <RefreshCw className="size-4" />
-                            <span>Tarik Bapanas</span>
-                        </Button>
+                            {/* Tarik Bapanas Button */}
+                            <Button
+                                variant="outline"
+                                onClick={() => setBapanasModalOpen(true)}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <RefreshCw className="size-4" />
+                                <span>Tarik Bapanas</span>
+                            </Button>
 
-                        {/* Copy Paste Button */}
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setPasteStartDate(currentDate);
-                                setPasteModalOpen(true);
-                            }}
-                            className="gap-2 text-xs font-semibold"
-                        >
-                            <ClipboardPaste className="size-4 text-amber-600" />
-                            <span>Salin dari Excel</span>
-                        </Button>
+                            {/* Copy Paste Button */}
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setPasteStartDate(currentDate);
+                                    setPasteModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <ClipboardPaste className="size-4" />
+                                <span>Salin dari Excel</span>
+                            </Button>
 
-                        {/* Import File Button */}
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setImportDate(currentDate);
-                                setImportModalOpen(true);
-                            }}
-                            className="gap-2 text-xs font-semibold"
-                        >
-                            <Upload className="size-4 text-emerald-600" />
-                            <span>Import Data</span>
-                        </Button>
+                            {/* Import File Button */}
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setImportDate(currentDate);
+                                    setImportModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Upload className="size-4" />
+                                <span>Import Data</span>
+                            </Button>
 
-                        {/* Quick Full Input Form Button */}
-                        <Button
-                            onClick={handleOpenFullForm}
-                            className="gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow-md shadow-amber-600/20 text-xs font-bold"
-                        >
-                            <Plus className="size-4" />
-                            <span>Input / Edit Cepat</span>
-                        </Button>
-                    </div>
-                </div>
+                            {/* Quick Full Input Form Button */}
+                            <Button
+                                onClick={handleOpenFullForm}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                <span>Input / Edit Cepat</span>
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* ============================================================== */}
                 {/* 2. DATE FILTER & STATUS BAR                                    */}

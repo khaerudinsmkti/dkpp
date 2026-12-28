@@ -369,55 +369,65 @@ export default function CppdAdminIndex({
             <Head title={`Kelola Cadangan Pangan (CPPD) - Tahun ${selectedYear}`} />
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-7xl mx-auto w-full">
-                {/* Header Section */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 pb-4 dark:border-slate-800">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#006565] to-emerald-700 text-white shadow-md shadow-[#006565]/25">
-                            <Package className="h-6 w-6" />
+                {/* Mini Hero Header Section */}
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#006565] via-[#00756e] to-teal-700 p-5 sm:p-6 text-white shadow-lg shadow-[#006565]/15">
+                    <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+                    <div className="pointer-events-none absolute -bottom-10 left-1/3 h-28 w-28 rounded-full bg-emerald-300/15 blur-xl" />
+
+                    <div className="relative flex flex-col gap-4">
+                        <div className="flex items-start sm:items-center gap-3.5">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 border border-white/20 text-white backdrop-blur-xs shadow-sm">
+                                <Package className="h-5 w-5 stroke-[2.2]" />
+                            </div>
+                            <div className="min-w-0">
+                                <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+                                    Kelola Cadangan Pangan Pemerintah Daerah (CPPD)
+                                </h1>
+                                <p className="mt-0.5 text-xs sm:text-sm text-emerald-50/90">
+                                    CRUD data pengadaan, penyaluran, addendum, serta penetapan stok awal beras Kabupaten Indramayu.
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                                Kelola Cadangan Pangan Pemerintah Daerah (CPPD)
-                            </h1>
-                            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                                CRUD data pengadaan, penyaluran, addendum, serta penetapan stok awal beras Kabupaten Indramayu.
-                            </p>
+
+                        <div className="flex flex-wrap items-center gap-2 border-t border-white/15 pt-3.5">
+                            {/* Public Link */}
+                            <Button
+                                variant="outline"
+                                asChild
+                                size="sm"
+                                className="h-9 gap-1.5 text-xs font-bold rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Link href="/cppd" target="_blank">
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    <span>Lihat Dashboard Publik</span>
+                                </Link>
+                            </Button>
+
+                            {/* Button Input Stok Awal */}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setStockAmount(initialStock ? String(initialStock.amount) : '0');
+                                    setStockNote(initialStock?.keterangan || '');
+                                    setInitialStockModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 text-xs font-bold rounded-xl border-emerald-300/40 bg-emerald-400/20 text-emerald-50 hover:bg-emerald-400/30 hover:text-white cursor-pointer"
+                            >
+                                <Archive className="h-3.5 w-3.5" />
+                                <span>Atur Stok Awal Tahun</span>
+                            </Button>
+
+                            {/* Button Tambah Data CPPD */}
+                            <Button
+                                size="sm"
+                                onClick={handleOpenCreateModal}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                                <span>Tambah Transaksi CPPD</span>
+                            </Button>
                         </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Public Link */}
-                        <Button variant="outline" asChild size="sm" className="gap-2 text-xs font-semibold rounded-xl">
-                            <Link href="/cppd" target="_blank">
-                                <ExternalLink className="h-3.5 w-3.5 text-[#006565] dark:text-emerald-400" />
-                                <span>Lihat Dashboard Publik</span>
-                            </Link>
-                        </Button>
-
-                        {/* Button Input Stok Awal */}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                                setStockAmount(initialStock ? String(initialStock.amount) : '0');
-                                setStockNote(initialStock?.keterangan || '');
-                                setInitialStockModalOpen(true);
-                            }}
-                            className="gap-2 text-xs font-semibold rounded-xl border-emerald-300 bg-emerald-50/50 text-[#006565] hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                        >
-                            <Archive className="h-3.5 w-3.5" />
-                            <span>Atur Stok Awal Tahun</span>
-                        </Button>
-
-                        {/* Button Tambah Data CPPD */}
-                        <Button
-                            size="sm"
-                            onClick={handleOpenCreateModal}
-                            className="gap-2 bg-gradient-to-r from-[#006565] to-emerald-700 text-white shadow-md shadow-[#006565]/20 hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-bold rounded-xl"
-                        >
-                            <Plus className="h-4 w-4" />
-                            <span>Tambah Transaksi CPPD</span>
-                        </Button>
                     </div>
                 </div>
 

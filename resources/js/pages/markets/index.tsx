@@ -17,9 +17,10 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -250,107 +251,114 @@ export default function MarketsIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs">
-                                <Store className="size-5" />
-                            </div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                Modul Kelola Pasar
-                            </h1>
-                        </div>
-                        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                            Pengelolaan data master pasar pantauan di Kabupaten Indramayu sebagai lokasi pencatatan harga konsumen harian.
-                        </p>
-                    </div>
+                <AdminMiniHero
+                    icon={<Store className="size-5" />}
+                    title="Modul Kelola Pasar"
+                    subtitle="Pengelolaan data master pasar pantauan di Kabupaten Indramayu sebagai lokasi pencatatan harga konsumen harian."
+                    actions={
+                        <>
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={consumerPricesIndex.url()}>
+                                    <TrendingUp className="size-4" />
+                                    Lihat Harga Konsumen
+                                </Link>
+                            </Button>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
-                        >
-                            <Link href={consumerPricesIndex.url()}>
-                                <TrendingUp className="size-4" />
-                                Lihat Harga Konsumen
-                            </Link>
-                        </Button>
-
-                        <Button
-                            onClick={() => {
-                                setCreateName('');
-                                setCreateLocation('');
-                                setCreateOrder(String(markets.length + 1));
-                                setCreateIsActive(true);
-                                setCreateModalOpen(true);
-                            }}
-                            className="gap-2 bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Pasar Baru
-                        </Button>
-                    </div>
-                </div>
+                            <Button
+                                onClick={() => {
+                                    setCreateName('');
+                                    setCreateLocation('');
+                                    setCreateOrder(String(markets.length + 1));
+                                    setCreateIsActive(true);
+                                    setCreateModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Pasar Baru
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* KPI Overview Cards */}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Total Pasar</CardTitle>
-                            <Store className="size-4 text-neutral-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{statistics.total_markets}</div>
+                    <Card className="flex flex-col justify-between rounded-2xl border-sidebar-border/70 p-5 shadow-xs dark:border-sidebar-border">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
+                                Total Pasar
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                                <Store className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black">{statistics.total_markets}</div>
                             <p className="mt-1 text-xs text-neutral-500">
                                 Lokasi pasar terdaftar di sistem
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-emerald-200 bg-emerald-50/40 dark:border-emerald-950/60 dark:bg-emerald-950/10">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Pasar Aktif</CardTitle>
-                            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
+                    <Card className="flex flex-col justify-between rounded-2xl border-emerald-200 bg-emerald-50/40 p-5 shadow-xs dark:border-emerald-950/60 dark:bg-emerald-950/10">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                Pasar Aktif
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400">
+                                <CheckCircle2 className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
                                 {statistics.active_count}
                             </div>
                             <p className="mt-1 text-xs text-emerald-600/80 dark:text-emerald-400/80">
                                 Aktif dalam pencatatan harian
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-neutral-200 bg-neutral-50/50 dark:border-neutral-800 dark:bg-neutral-900/20">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">Pasar Non-aktif</CardTitle>
-                            <XCircle className="size-4 text-neutral-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-neutral-700 dark:text-neutral-300">
+                    <Card className="flex flex-col justify-between rounded-2xl border-neutral-200 bg-neutral-50/50 p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900/20">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
+                                Pasar Non-aktif
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neutral-200/70 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                                <XCircle className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-neutral-700 dark:text-neutral-300">
                                 {statistics.inactive_count}
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">
                                 Disembunyikan dari pilihan pencatatan
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-blue-200 bg-blue-50/40 dark:border-blue-950/60 dark:bg-blue-950/10">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-blue-600 dark:text-blue-400">Total Data Harga</CardTitle>
-                            <Layers className="size-4 text-blue-600 dark:text-blue-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-700 dark:text-blue-300">
+                    <Card className="flex flex-col justify-between rounded-2xl border-blue-200 bg-blue-50/40 p-5 shadow-xs dark:border-blue-950/60 dark:bg-blue-950/10">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                                Total Data Harga
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400">
+                                <Layers className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-blue-700 dark:text-blue-300">
                                 {statistics.total_recorded_prices.toLocaleString('id-ID')}
                             </div>
                             <p className="mt-1 text-xs text-blue-600/80 dark:text-blue-400/80">
                                 Total entri harga konsumen tercatat
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
                 </div>
 

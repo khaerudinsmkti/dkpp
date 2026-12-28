@@ -34,6 +34,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -744,55 +745,46 @@ export default function UsersRolesIndex({
                 {/* ========================================================= */}
                 {/* HEADER SECTION                                            */}
                 {/* ========================================================= */}
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-10 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                                <ShieldAlert className="size-5" />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                    Manajemen User, Role &amp; Matriks Hak Akses
-                                </h1>
-                                <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                                    Kelola akun aparatur DKPP, kelompok peran organisasi, dan matriks otorisasi akses pada seluruh modul sistem.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <Button
-                            variant="outline"
-                            onClick={() => handleOpenCreateRole()}
-                            className="gap-2 border-teal-300 text-teal-800 hover:bg-teal-50 dark:border-teal-800 dark:text-teal-300"
-                        >
-                            <Shield className="size-4" />
-                            Tambah Role Baru
-                        </Button>
-                        <Button
-                            onClick={handleOpenCreateUser}
-                            className="gap-2 bg-[#006565] text-white shadow-xs hover:bg-[#005252]"
-                        >
-                            <UserPlus className="size-4" />
-                            Tambah Pengguna Baru
-                        </Button>
-                    </div>
-                </div>
+                <AdminMiniHero
+                    icon={<ShieldAlert className="h-5 w-5" />}
+                    title="Manajemen User, Role & Matriks Hak Akses"
+                    subtitle="Kelola akun aparatur DKPP, kelompok peran organisasi, dan matriks otorisasi akses pada seluruh modul sistem."
+                    actions={
+                        <>
+                            <Button
+                                variant="outline"
+                                onClick={() => handleOpenCreateRole()}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer"
+                            >
+                                <Shield className="size-4" />
+                                Tambah Role Baru
+                            </Button>
+                            <Button
+                                onClick={handleOpenCreateUser}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <UserPlus className="size-4" />
+                                Tambah Pengguna Baru
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* ========================================================= */}
                 {/* KPI OVERVIEW CARDS                                        */}
                 {/* ========================================================= */}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="border-sidebar-border/70 dark:border-sidebar-border">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-neutral-500">
+                    <Card className="flex flex-col justify-between p-5 border-sidebar-border/70 dark:border-sidebar-border">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-500">
                                 Total Pengguna Terdaftar
-                            </CardTitle>
-                            <Users className="size-4 text-[#006565]" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#006565] dark:bg-teal-950/50 dark:text-teal-300">
+                                <Users className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
                                 {statistics.total_users} Akun
                             </div>
                             <p className="mt-1 text-xs text-neutral-500">
@@ -801,60 +793,66 @@ export default function UsersRolesIndex({
                                 </span>{' '}
                                 &bull; {statistics.inactive_users} non-aktif
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-teal-200 bg-teal-50/40 dark:border-teal-950/60 dark:bg-teal-950/10">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                    <Card className="flex flex-col justify-between p-5 border-teal-200 bg-teal-50/40 dark:border-teal-950/60 dark:bg-teal-950/10">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-400">
                                 Total Role / Peran
-                            </CardTitle>
-                            <ShieldCheck className="size-4 text-teal-700 dark:text-teal-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-teal-800 dark:text-teal-300">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300">
+                                <ShieldCheck className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-extrabold tracking-tight text-teal-800 dark:text-teal-300">
                                 {statistics.total_roles} Role
                             </div>
                             <p className="mt-1 text-xs text-teal-700/80 dark:text-teal-400/80">
                                 {statistics.system_roles} role sistem &bull;{' '}
                                 {statistics.custom_roles} role kustom
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-blue-200 bg-blue-50/40 dark:border-blue-950/60 dark:bg-blue-950/10">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                    <Card className="flex flex-col justify-between p-5 border-blue-200 bg-blue-50/40 dark:border-blue-950/60 dark:bg-blue-950/10">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                                 Cakupan Modul Sistem
-                            </CardTitle>
-                            <Layers className="size-4 text-blue-600 dark:text-blue-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-700 dark:text-blue-300">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300">
+                                <Layers className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-extrabold tracking-tight text-blue-700 dark:text-blue-300">
                                 {statistics.total_modules} Modul
                             </div>
                             <p className="mt-1 text-xs text-blue-600/80 dark:text-blue-400/80">
                                 {statistics.total_actions} level aksi per modul (
                                 {statistics.total_modules * statistics.total_actions} titik kontrol)
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-amber-200 bg-amber-50/40 dark:border-amber-950/60 dark:bg-amber-950/10">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                    <Card className="flex flex-col justify-between p-5 border-amber-200 bg-amber-50/40 dark:border-amber-950/60 dark:bg-amber-950/10">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                                 Hak Akses Terkonfigurasi
-                            </CardTitle>
-                            <KeyRound className="size-4 text-amber-700 dark:text-amber-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-amber-800 dark:text-amber-300">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                                <KeyRound className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-extrabold tracking-tight text-amber-800 dark:text-amber-300">
                                 {statistics.total_granted_permissions} Izin
                             </div>
                             <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-400/80">
                                 Total izin aktif pada matriks seluruh role
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
                 </div>
 

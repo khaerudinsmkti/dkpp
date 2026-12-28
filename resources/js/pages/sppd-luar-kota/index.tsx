@@ -26,6 +26,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { TablePagination } from '@/components/sppd/table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -930,19 +931,11 @@ export default function SppdLuarKotaIndex({
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 {/* HEADER */}
-                <div className="flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                        <Compass className="size-5" />
-                    </div>
-                    <div>
-                        <h1 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl dark:text-neutral-100">
-                            Modul SPPD Luar Kota
-                        </h1>
-                        <p className="text-xs text-neutral-500 sm:text-sm dark:text-neutral-400">
-                            Input perjalanan dinas luar kota secara bertahap (Step-by-Step) dan terkelompok rapi per Batch.
-                        </p>
-                    </div>
-                </div>
+                <AdminMiniHero
+                    icon={<Compass className="h-5 w-5" />}
+                    title="Modul SPPD Luar Kota"
+                    subtitle="Input perjalanan dinas luar kota secara bertahap (Step-by-Step) dan terkelompok rapi per Batch."
+                />
 
                 {/* KPI SUMMARY CARDS (COMPACT & MODERN) */}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

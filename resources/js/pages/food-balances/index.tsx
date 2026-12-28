@@ -20,9 +20,10 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -641,92 +642,84 @@ export default function FoodBalancesIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-                                <Layers className="size-5" />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                    Neraca Pangan Bulanan
-                                </h1>
-                                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                                    Kabupaten Indramayu &bull; Periode {getMonthLabel(currentMonth)} {currentYear}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                <AdminMiniHero
+                    icon={<Layers className="size-5" />}
+                    title="Neraca Pangan Bulanan"
+                    subtitle={
+                        <>
+                            Kabupaten Indramayu &bull; Periode {getMonthLabel(currentMonth)} {currentYear}
+                        </>
+                    }
+                    actions={
+                        <>
+                            {/* Kelola Komoditas Link */}
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={foodBalanceCommoditiesIndex.url()}>
+                                    <Wheat className="size-4" />
+                                    Kelola Komoditas
+                                </Link>
+                            </Button>
 
-                    {/* Action Buttons Toolbar */}
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Kelola Komoditas Link */}
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300"
-                        >
-                            <Link href={foodBalanceCommoditiesIndex.url()}>
-                                <Wheat className="size-4 text-emerald-600" />
-                                Kelola Komoditas
-                            </Link>
-                        </Button>
+                            {/* Export Excel */}
+                            <Button
+                                variant="outline"
+                                onClick={handleExportExcel}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer"
+                                title="Unduh data bulan ini ke Excel"
+                            >
+                                <Download className="size-4" />
+                                Export Excel
+                            </Button>
 
-                        {/* Export Excel */}
-                        <Button
-                            variant="outline"
-                            onClick={handleExportExcel}
-                            className="gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300"
-                            title="Unduh data bulan ini ke Excel"
-                        >
-                            <Download className="size-4 text-blue-600" />
-                            Export Excel
-                        </Button>
+                            {/* Import Excel */}
+                            <Button
+                                variant="outline"
+                                onClick={() => setImportModalOpen(true)}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer"
+                            >
+                                <Upload className="size-4" />
+                                Import Excel
+                            </Button>
 
-                        {/* Import Excel */}
-                        <Button
-                            variant="outline"
-                            onClick={() => setImportModalOpen(true)}
-                            className="gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
-                        >
-                            <Upload className="size-4 text-emerald-600" />
-                            Import Excel
-                        </Button>
+                            {/* Copy Paste Input */}
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setPasteText('');
+                                    setParsedPasteList([]);
+                                    setPasteModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer"
+                            >
+                                <ClipboardPaste className="size-4" />
+                                Input Copy-Paste
+                            </Button>
 
-                        {/* Copy Paste Input */}
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setPasteText('');
-                                setParsedPasteList([]);
-                                setPasteModalOpen(true);
-                            }}
-                            className="gap-1.5 border-purple-300 text-purple-800 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300"
-                        >
-                            <ClipboardPaste className="size-4 text-purple-600" />
-                            Input Copy-Paste
-                        </Button>
+                            {/* Bulk Input */}
+                            <Button
+                                variant="outline"
+                                onClick={handleOpenBulkModal}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer"
+                            >
+                                <FileSpreadsheet className="size-4" />
+                                Bulk Input
+                            </Button>
 
-                        {/* Bulk Input */}
-                        <Button
-                            variant="outline"
-                            onClick={handleOpenBulkModal}
-                            className="gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
-                        >
-                            <FileSpreadsheet className="size-4 text-amber-600" />
-                            Bulk Input
-                        </Button>
-
-                        {/* Add Single Data */}
-                        <Button
-                            onClick={handleOpenCreateSingle}
-                            className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Data
-                        </Button>
-                    </div>
-                </div>
+                            {/* Add Single Data */}
+                            <Button
+                                onClick={handleOpenCreateSingle}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Data
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Period Selector & Quick Filters */}
                 <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
@@ -800,93 +793,107 @@ export default function FoodBalancesIndex({
                 {/* Summary Statistics Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {/* Total Commodities */}
-                    <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 Total Komoditas
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex items-baseline justify-between">
-                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                <Layers className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="flex items-baseline justify-between gap-2">
+                                <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
                                     {statistics.total_commodities} Komoditas
                                 </div>
                                 <Badge variant="outline" className="text-xs">
                                     {statistics.recorded_count}/{statistics.total_commodities} terisi
                                 </Badge>
                             </div>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="mt-1 text-xs text-slate-500">
                                 {statistics.recorded_count === statistics.total_commodities
                                     ? 'Semua data telah terinput'
                                     : `${statistics.total_commodities - statistics.recorded_count} komoditas belum diinput`}
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
                     {/* Surplus Count */}
-                    <Card className="border-emerald-200/70 bg-emerald-50/30 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/20">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-xs font-medium text-emerald-700 uppercase tracking-wider dark:text-emerald-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-emerald-200/70 bg-emerald-50/30 p-5 shadow-xs dark:border-emerald-900 dark:bg-emerald-950/20">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                                 Status Surplus
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex items-center gap-2">
-                                <TrendingUp className="size-5 text-emerald-600" />
-                                <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
-                                    {statistics.surplus_count} Komoditas
-                                </div>
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400">
+                                <TrendingUp className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                                {statistics.surplus_count} Komoditas
                             </div>
-                            <p className="text-xs text-emerald-600/80 mt-1 dark:text-emerald-400/70">
+                            <p className="mt-1 text-xs text-emerald-600/80 dark:text-emerald-400/70">
                                 Ketersediaan mencukupi / melebihi kebutuhan
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
                     {/* Defisit Count */}
-                    <Card className="border-rose-200/70 bg-rose-50/30 shadow-sm dark:border-rose-900 dark:bg-rose-950/20">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-xs font-medium text-rose-700 uppercase tracking-wider dark:text-rose-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-rose-200/70 bg-rose-50/30 p-5 shadow-xs dark:border-rose-900 dark:bg-rose-950/20">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-400">
                                 Status Defisit
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex items-center gap-2">
-                                <TrendingDown className="size-5 text-rose-600" />
-                                <div className="text-2xl font-bold text-rose-700 dark:text-rose-300">
-                                    {statistics.defisit_count} Komoditas
-                                </div>
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400">
+                                <TrendingDown className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-rose-700 dark:text-rose-300">
+                                {statistics.defisit_count} Komoditas
                             </div>
-                            <p className="text-xs text-rose-600/80 mt-1 dark:text-rose-400/70">
+                            <p className="mt-1 text-xs text-rose-600/80 dark:text-rose-400/70">
                                 Kebutuhan melebihi ketersediaan pangan
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
                     {/* Net Balance (Total Selisih) */}
-                    <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 Total Neraca (Ketersediaan - Kebutuhan)
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex items-baseline gap-2">
-                                <div
-                                    className={`text-2xl font-bold ${
-                                        statistics.total_selisih < 0
-                                            ? 'text-rose-600 dark:text-rose-400'
-                                            : 'text-emerald-600 dark:text-emerald-400'
-                                    }`}
-                                >
-                                    {statistics.total_selisih >= 0 ? '+' : ''}
-                                    {formatNumber(statistics.total_selisih)} Ton
-                                </div>
+                            </span>
+                            <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                                    statistics.total_selisih < 0
+                                        ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/50 dark:text-rose-400'
+                                        : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-400'
+                                }`}
+                            >
+                                {statistics.total_selisih < 0 ? (
+                                    <TrendingDown className="size-4" />
+                                ) : (
+                                    <TrendingUp className="size-4" />
+                                )}
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div
+                                className={`text-2xl font-black ${
+                                    statistics.total_selisih < 0
+                                        ? 'text-rose-600 dark:text-rose-400'
+                                        : 'text-emerald-600 dark:text-emerald-400'
+                                }`}
+                            >
+                                {statistics.total_selisih >= 0 ? '+' : ''}
+                                {formatNumber(statistics.total_selisih)} Ton
                             </div>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="mt-1 text-xs text-slate-500">
                                 Ket: {formatNumber(statistics.total_ketersediaan)} &bull; Keb: {formatNumber(statistics.total_kebutuhan)}
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
                 </div>
 

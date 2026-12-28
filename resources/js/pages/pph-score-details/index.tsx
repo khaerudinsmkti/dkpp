@@ -17,9 +17,10 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -490,77 +491,65 @@ export default function PphScoreDetailsIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-                                <FileSpreadsheet className="size-5" />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                        Detail Skor PPH
-                                    </h1>
-                                    <Badge
-                                        variant="outline"
-                                        className="bg-emerald-50 text-emerald-800 border-emerald-300 font-bold dark:bg-emerald-950 dark:text-emerald-300"
-                                    >
-                                        Tahun {currentYear}
-                                    </Badge>
-                                </div>
-                                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                                    Rincian 9 Kelompok Bahan Pangan, Energi Kalori, % AKE, Bobot, Skor Riil, dan Skor Maksimal
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Action Buttons Toolbar */}
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Kembali ke Skor PPH */}
-                        <Button
+                <AdminMiniHero
+                    icon={<FileSpreadsheet className="size-5" />}
+                    title="Detail Skor PPH"
+                    subtitle="Rincian 9 Kelompok Bahan Pangan, Energi Kalori, % AKE, Bobot, Skor Riil, dan Skor Maksimal"
+                    badge={
+                        <Badge
                             variant="outline"
-                            asChild
-                            className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300"
+                            className="border-white/25 bg-white/15 text-white font-bold"
                         >
-                            <Link href={pphScoresIndex.url()}>
-                                <ArrowLeft className="size-4" />
-                                Ringkasan Skor PPH
-                            </Link>
-                        </Button>
+                            Tahun {currentYear}
+                        </Badge>
+                    }
+                    actions={
+                        <>
+                            {/* Kembali ke Skor PPH */}
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={pphScoresIndex.url()}>
+                                    <ArrowLeft className="size-4" />
+                                    Ringkasan Skor PPH
+                                </Link>
+                            </Button>
 
-                        {/* Kelola Kelompok Pangan */}
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300"
-                        >
-                            <Link href={pphFoodGroupsIndex.url()}>
-                                <Apple className="size-4 text-emerald-600" />
-                                Kelola Kelompok Pangan
-                            </Link>
-                        </Button>
+                            {/* Kelola Kelompok Pangan */}
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={pphFoodGroupsIndex.url()}>
+                                    <Apple className="size-4" />
+                                    Kelola Kelompok Pangan
+                                </Link>
+                            </Button>
 
-                        {/* Input Bulk Cepat */}
-                        <Button
-                            onClick={handleOpenBulk}
-                            className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
-                        >
-                            <Sparkles className="size-4" />
-                            Input Cepat Tahun Ini
-                        </Button>
+                            {/* Tambah Baris Satuan */}
+                            <Button
+                                variant="outline"
+                                onClick={() => handleOpenSingle()}
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer"
+                            >
+                                <Plus className="size-4" />
+                                Tambah / Edit Baris
+                            </Button>
 
-                        {/* Tambah Baris Satuan */}
-                        <Button
-                            variant="outline"
-                            onClick={() => handleOpenSingle()}
-                            className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400"
-                        >
-                            <Plus className="size-4" />
-                            Tambah / Edit Baris
-                        </Button>
-                    </div>
-                </div>
+                            {/* Input Bulk Cepat */}
+                            <Button
+                                onClick={handleOpenBulk}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Sparkles className="size-4" />
+                                Input Cepat Tahun Ini
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Year Selector & Overview Ribbon */}
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -631,69 +620,76 @@ export default function PphScoreDetailsIndex({
 
                 {/* Statistics Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Total Energi (Kalori)
-                            </CardTitle>
-                            <TrendingUp className="size-4 text-emerald-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                                {totals.total_energi.toLocaleString('id-ID')} <span className="text-sm font-normal text-slate-400">kkal</span>
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                <TrendingUp className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                                {totals.total_energi.toLocaleString('id-ID')}{' '}
+                                <span className="text-sm font-normal text-slate-400">kkal</span>
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Standar Nasional: 2.100 kkal/kap/hari
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Total % AKE
-                            </CardTitle>
-                            <Layers className="size-4 text-teal-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-teal-600 dark:text-teal-400">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+                                <Layers className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-teal-600 dark:text-teal-400">
                                 {totals.total_ake.toFixed(2)}%
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Angka Kecukupan Energi total
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Total Skor Riil
-                            </CardTitle>
-                            <TrendingUp className="size-4 text-blue-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                                <TrendingUp className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
                                 {totals.total_skor_riil.toFixed(2)}
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Hasil kalkulasi % AKE &times; Bobot
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-emerald-200 bg-emerald-50/40 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/20">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                    <Card className="flex flex-col justify-between rounded-2xl border-emerald-200 bg-emerald-50/40 p-5 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                                 TOTAL SKOR PPH
-                            </CardTitle>
+                            </span>
                             <Badge variant="outline" className={`text-xs ${finalScoreCat.badgeClass}`}>
                                 {finalScoreCat.label}
                             </Badge>
-                        </CardHeader>
-                        <CardContent>
+                        </div>
+                        <div className="mt-3">
                             <div className="flex items-baseline gap-2">
-                                <span className="text-3xl font-extrabold tracking-tight text-emerald-700 dark:text-emerald-400">
+                                <span className="text-3xl font-black tracking-tight text-emerald-700 dark:text-emerald-400">
                                     {totals.total_skor_pph.toFixed(2)}
                                 </span>
                                 <span className="text-xs text-slate-500">/ 100.00</span>
@@ -701,7 +697,7 @@ export default function PphScoreDetailsIndex({
                             <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-400/80">
                                 Capaian Mutu Gizi Pangan {currentYear}
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
                 </div>
 

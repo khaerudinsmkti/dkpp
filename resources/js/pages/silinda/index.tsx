@@ -23,6 +23,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -432,32 +433,25 @@ export default function SilindaIndex({
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 {/* HEADER */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                            <RefreshCw className="size-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl dark:text-neutral-100">
-                                Harga Silinda Jabar
-                            </h1>
-                            <p className="text-xs text-neutral-500 sm:text-sm dark:text-neutral-400">
-                                Sinkronisasi otomatis harian data harga komoditas {statistics.location_label} ke tabel{' '}
-                                <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-neutral-800">
-                                    harga_silinda
-                                </code>
-                                .
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Badge className="gap-1.5 border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-extrabold text-[#006565] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                <AdminMiniHero
+                    icon={<RefreshCw className="h-5 w-5" />}
+                    title="Harga Silinda Jabar"
+                    subtitle={
+                        <>
+                            Sinkronisasi otomatis harian data harga komoditas {statistics.location_label} ke tabel{' '}
+                            <code className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[11px] text-white">
+                                harga_silinda
+                            </code>
+                            .
+                        </>
+                    }
+                    badge={
+                        <Badge className="gap-1.5 border-white/25 bg-white/15 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-xs">
                             <Clock className="size-3.5" />
                             Jadwal Otomatis: {statistics.schedule_label}
                         </Badge>
-                    </div>
-                </div>
+                    }
+                />
 
                 {/* STAT CARDS */}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

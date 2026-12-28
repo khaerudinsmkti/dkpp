@@ -18,6 +18,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import ShimmerImage from '@/components/shimmer-image';
 import { TablePagination } from '@/components/sppd/table-pagination';
 import { Badge } from '@/components/ui/badge';
@@ -439,58 +440,49 @@ export default function GpmAdminIndex({
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 {/* HEADER */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-11 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                            <ShoppingBag className="size-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                Gerakan Pangan Murah (GPM)
-                            </h1>
-                            <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                                Kelola data pelaksanaan GPM, lokasi koordinat peta sebaran, sumber dana, dan arsip dokumentasi foto.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            asChild
-                            className="h-9 gap-1.5 border-teal-300 text-xs font-bold text-[#006565] hover:bg-teal-50"
-                        >
-                            <a
-                                href={adminPdfUrl}
-                                target="_blank"
-                                rel="noreferrer"
+                <AdminMiniHero
+                    icon={<ShoppingBag className="h-5 w-5" />}
+                    title="Gerakan Pangan Murah (GPM)"
+                    subtitle="Kelola data pelaksanaan GPM, lokasi koordinat peta sebaran, sumber dana, dan arsip dokumentasi foto."
+                    actions={
+                        <>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                             >
-                                <Download className="size-4" />
-                                Download PDF
-                            </a>
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            asChild
-                            className="h-9 gap-1.5 border-teal-300 text-xs font-bold text-[#006565] hover:bg-teal-50"
-                        >
-                            <a href="/gpm" target="_blank" rel="noreferrer">
-                                <ExternalLink className="size-4" />
-                                Lihat Portal Publik (/gpm)
-                            </a>
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={openCreateModal}
-                            className="h-9 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Kegiatan GPM
-                        </Button>
-                    </div>
-                </div>
+                                <a
+                                    href={adminPdfUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <Download className="size-4" />
+                                    Download PDF
+                                </a>
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <a href="/gpm" target="_blank" rel="noreferrer">
+                                    <ExternalLink className="size-4" />
+                                    Lihat Portal Publik (/gpm)
+                                </a>
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={openCreateModal}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Kegiatan GPM
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* KPI CARDS */}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

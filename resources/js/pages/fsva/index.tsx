@@ -568,159 +568,165 @@ export default function FsvaAdminIndex({
         <div className="space-y-6 p-4 sm:p-6 lg:p-8">
             <Head title="Kelola FSVA (Food Security and Vulnerability Atlas)" />
 
-            {/* Header Section */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-[#006565] dark:bg-emerald-950/50 dark:text-emerald-400">
-                            <Compass className="h-5 w-5" />
+            {/* Mini Hero Header Section */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#006565] via-[#00756e] to-teal-700 p-5 sm:p-6 text-white shadow-lg shadow-[#006565]/15">
+                <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-10 left-1/3 h-28 w-28 rounded-full bg-emerald-300/15 blur-xl" />
+
+                <div className="relative flex flex-col gap-4">
+                    <div className="flex items-start sm:items-center gap-3.5">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 border border-white/20 text-white backdrop-blur-xs shadow-sm">
+                            <Compass className="h-5 w-5 stroke-[2.2]" />
                         </span>
-                        <div>
-                            <h1 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+                        <div className="min-w-0">
+                            <h1 className="text-lg font-black tracking-tight text-white sm:text-2xl">
                                 Kelola Data FSVA (Peta Ketahanan Desa)
                             </h1>
-                            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-emerald-50/90 sm:text-sm">
                                 Manajemen 13 Indikator &amp; Prioritas Komposit FSVA 317 Desa/Kelurahan se-Kabupaten Indramayu
                             </p>
                         </div>
                     </div>
-                </div>
 
-                {/* Top Action Buttons Island */}
-                <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                        href="/fsva"
-                        target="_blank"
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#006565] hover:text-[#006565] transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                        <ExternalLink className="h-4 w-4" />
-                        <span>Portal Publik</span>
-                    </Link>
+                    {/* Top Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-white/15 pt-3.5">
+                        <Link
+                            href="/fsva"
+                            target="_blank"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/20 transition-all"
+                        >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>Portal Publik</span>
+                        </Link>
 
-                    <a
-                        href={`/fsva-admin/template?year=${selectedYear}&format=xlsx`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        title="Unduh Template Excel"
-                    >
-                        <Download className="h-4 w-4 text-emerald-600" />
-                        <span>Template</span>
-                    </a>
+                        <a
+                            href={`/fsva-admin/template?year=${selectedYear}&format=xlsx`}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/20 transition-all"
+                            title="Unduh Template Excel"
+                        >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Template</span>
+                        </a>
 
-                    <a
-                        href={`/fsva-admin/export?year=${selectedYear}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        title="Ekspor Data Excel"
-                    >
-                        <FileSpreadsheet className="h-4 w-4 text-teal-600" />
-                        <span>Ekspor</span>
-                    </a>
+                        <a
+                            href={`/fsva-admin/export?year=${selectedYear}`}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/20 transition-all"
+                            title="Ekspor Data Excel"
+                        >
+                            <FileSpreadsheet className="h-3.5 w-3.5" />
+                            <span>Ekspor</span>
+                        </a>
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setIsImportModalOpen(true)}
-                        className="gap-1.5 rounded-xl text-xs font-bold cursor-pointer"
-                    >
-                        <Upload className="h-4 w-4 text-cyan-600" />
-                        <span>Import Excel</span>
-                    </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIsImportModalOpen(true)}
+                            className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-emerald-300/40 bg-emerald-400/20 text-emerald-50 hover:bg-emerald-400/30 hover:text-white cursor-pointer"
+                        >
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>Import Excel</span>
+                        </Button>
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setIsPasteModalOpen(true)}
-                        className="gap-1.5 rounded-xl text-xs font-bold cursor-pointer bg-slate-50 hover:bg-slate-100 dark:bg-slate-800"
-                    >
-                        <ClipboardPaste className="h-4 w-4 text-amber-600" />
-                        <span>Copy-Paste Excel</span>
-                    </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIsPasteModalOpen(true)}
+                            className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-amber-300/40 bg-amber-400/20 text-amber-50 hover:bg-amber-400/30 hover:text-white cursor-pointer"
+                        >
+                            <ClipboardPaste className="h-3.5 w-3.5" />
+                            <span>Copy-Paste Excel</span>
+                        </Button>
 
-                    <Button
-                        onClick={openCreateModal}
-                        className="gap-2 rounded-xl bg-gradient-to-r from-[#006565] to-emerald-700 text-xs font-bold text-white shadow-md shadow-[#006565]/20 hover:shadow-lg hover:shadow-[#006565]/30 cursor-pointer"
-                    >
-                        <Plus className="h-4 w-4" />
-                        <span>+ Tambah Data FSVA</span>
-                    </Button>
+                        <Button
+                            onClick={openCreateModal}
+                            size="sm"
+                            className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                        >
+                            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                            <span>Tambah Data FSVA</span>
+                        </Button>
+                    </div>
                 </div>
             </div>
 
             {/* Statistics Cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold text-slate-500 uppercase">
+                <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                             Total Desa Terdata
-                        </CardTitle>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#006565] dark:bg-emerald-950/60 dark:text-emerald-400">
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#006565] dark:bg-emerald-950/60 dark:text-emerald-400">
                             <MapPin className="h-4 w-4" />
                         </span>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-slate-900 dark:text-white">
+                    </div>
+                    <div className="mt-3">
+                        <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                             {statistics.total_desa} / {statistics.target_total}
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             {Math.round((statistics.total_desa / statistics.target_total) * 100)}% Kelengkapan Desa ({selectedYear})
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold text-emerald-600 uppercase">
+                <Card className="flex flex-col justify-between rounded-2xl border-emerald-200/80 shadow-xs bg-white p-5 dark:border-emerald-900/50 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                             Desa Tahan / Aman
-                        </CardTitle>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
                             <ShieldCheck className="h-4 w-4" />
                         </span>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">
+                    </div>
+                    <div className="mt-3">
+                        <div className="text-2xl font-black tracking-tight text-emerald-700 dark:text-emerald-400">
                             {statistics.count_aman} Desa
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             Prioritas 4, 5, dan 6 ({statistics.total_desa > 0 ? Math.round((statistics.count_aman / statistics.total_desa) * 100) : 0}%)
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold text-rose-600 uppercase">
+                <Card className="flex flex-col justify-between rounded-2xl border-rose-200/80 shadow-xs bg-white p-5 dark:border-rose-900/50 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                             Desa Rentan
-                        </CardTitle>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
                             <ShieldAlert className="h-4 w-4" />
                         </span>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-rose-700 dark:text-rose-400">
+                    </div>
+                    <div className="mt-3">
+                        <div className="text-2xl font-black tracking-tight text-rose-700 dark:text-rose-400">
                             {statistics.count_rentan} Desa
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             Prioritas 1, 2, dan 3 ({statistics.total_desa > 0 ? Math.round((statistics.count_rentan / statistics.total_desa) * 100) : 0}%)
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white dark:border-slate-800 dark:bg-slate-900">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-bold text-slate-500 uppercase">
+                <Card className="flex flex-col justify-between rounded-2xl border-teal-200/80 shadow-xs bg-white p-5 dark:border-teal-900/50 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#006565] dark:text-teal-400">
                             Rata-Rata IKP
-                        </CardTitle>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-[#006565] dark:bg-teal-950/60 dark:text-teal-400">
+                        </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#006565] dark:bg-teal-950/60 dark:text-teal-400">
                             <Activity className="h-4 w-4" />
                         </span>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-[#006565] dark:text-emerald-400">
+                    </div>
+                    <div className="mt-3">
+                        <div className="text-2xl font-black tracking-tight text-[#006565] dark:text-emerald-400">
                             {statistics.avg_ikp}
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             Skor Indeks Ketahanan Pangan Desa
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
             </div>
 

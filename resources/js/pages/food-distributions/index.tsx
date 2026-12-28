@@ -16,6 +16,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -337,35 +338,32 @@ export default function FoodDistributionsIndex({
 
             <div className="space-y-6 p-4 md:p-6">
                 {/* Header */}
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl">
-                            <Navigation className="h-6 w-6 text-emerald-600" />
-                            Kelola Distribusi Pangan (Keluar &amp; Masuk)
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
-                            Pencatatan arus keluar/masuk komoditas harga
-                            konsumen antar kab/kota se-Indonesia dengan deteksi
-                            koordinat otomatis dari database.
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="outline" asChild>
-                            <Link href="/distribusi-pangan" target="_blank">
-                                <ExternalLink className="mr-2 h-4 w-4" />
-                                Lihat Peta Publik
-                            </Link>
-                        </Button>
-                        <Button
-                            onClick={openCreate}
-                            className="bg-emerald-600 text-white hover:bg-emerald-700"
-                        >
-                            <Plus className="mr-2 h-4 w-4" />
-                            Tambah Distribusi
-                        </Button>
-                    </div>
-                </div>
+                <AdminMiniHero
+                    icon={<Navigation className="h-5 w-5" />}
+                    title="Kelola Distribusi Pangan (Keluar & Masuk)"
+                    subtitle="Pencatatan arus keluar/masuk komoditas harga konsumen antar kab/kota se-Indonesia dengan deteksi koordinat otomatis dari database."
+                    actions={
+                        <>
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Link href="/distribusi-pangan" target="_blank">
+                                    <ExternalLink className="h-4 w-4" />
+                                    Lihat Peta Publik
+                                </Link>
+                            </Button>
+                            <Button
+                                onClick={openCreate}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Tambah Distribusi
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Summary Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

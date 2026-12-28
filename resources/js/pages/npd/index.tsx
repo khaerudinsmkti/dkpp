@@ -30,6 +30,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1090,36 +1091,27 @@ export default function NpdIndex({
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 {/* HEADER */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#006565] text-white shadow-sm">
-                            <Receipt className="size-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl dark:text-neutral-100">
-                                Nota Pencairan Dana (NPD)
-                            </h1>
-                            <p className="text-xs text-neutral-500 sm:text-sm dark:text-neutral-400">
-                                Pengajuan pencairan anggaran otomatis dengan akumulasi pagu, integrasi Batch SPPD, dan cetak PDF presisi.
-                            </p>
-                        </div>
-                    </div>
-
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                            if (selectedSubKegiatanId) {
-                                setPaguSubId(selectedSubKegiatanId);
-                            }
-                            setPaguModalOpen(true);
-                        }}
-                        className="h-9 gap-1.5 border-teal-300 text-xs font-extrabold text-[#006565] hover:bg-teal-50"
-                    >
-                        <Settings2 className="size-4" />
-                        Kelola Master Pagu Rekening
-                    </Button>
-                </div>
+                <AdminMiniHero
+                    icon={<Receipt className="h-5 w-5" />}
+                    title="Nota Pencairan Dana (NPD)"
+                    subtitle="Pengajuan pencairan anggaran otomatis dengan akumulasi pagu, integrasi Batch SPPD, dan cetak PDF presisi."
+                    actions={
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                if (selectedSubKegiatanId) {
+                                    setPaguSubId(selectedSubKegiatanId);
+                                }
+                                setPaguModalOpen(true);
+                            }}
+                            className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white cursor-pointer sm:ml-auto"
+                        >
+                            <Settings2 className="size-4" />
+                            Kelola Master Pagu Rekening
+                        </Button>
+                    }
+                />
 
                 {/* KPI SUMMARY CARDS (SERAPAN ANGGARAN) */}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

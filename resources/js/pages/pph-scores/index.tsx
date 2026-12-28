@@ -15,9 +15,10 @@ import {
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AdminMiniHero } from '@/components/admin-mini-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -292,128 +293,124 @@ export default function PphScoresIndex({ scores, filters, statistics }: PageProp
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-                                <PieChart className="size-5" />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                                    Skor Pola Pangan Harapan (PPH)
-                                </h1>
-                                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                                    Data Capaian Mutu dan Diversifikasi Konsumsi Pangan Kabupaten Indramayu
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                <AdminMiniHero
+                    icon={<PieChart className="size-5" />}
+                    title="Skor Pola Pangan Harapan (PPH)"
+                    subtitle="Data Capaian Mutu dan Diversifikasi Konsumsi Pangan Kabupaten Indramayu"
+                    actions={
+                        <>
+                            {/* Detail Skor PPH Shortcut */}
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={pphScoreDetailsIndex.url()}>
+                                    <FileSpreadsheet className="size-4" />
+                                    Detail Skor PPH
+                                </Link>
+                            </Button>
 
-                    {/* Action Buttons Toolbar */}
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Detail Skor PPH Shortcut */}
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300"
-                        >
-                            <Link href={pphScoreDetailsIndex.url()}>
-                                <FileSpreadsheet className="size-4 text-emerald-600" />
-                                Detail Skor PPH
-                            </Link>
-                        </Button>
+                            {/* Kelola Kelompok Pangan Master */}
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-bold border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white backdrop-blur-xs transition-all"
+                            >
+                                <Link href={pphFoodGroupsIndex.url()}>
+                                    <Apple className="size-4" />
+                                    Kelola Kelompok Pangan
+                                </Link>
+                            </Button>
 
-                        {/* Kelola Kelompok Pangan Master */}
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300"
-                        >
-                            <Link href={pphFoodGroupsIndex.url()}>
-                                <Apple className="size-4 text-emerald-600" />
-                                Kelola Kelompok Pangan
-                            </Link>
-                        </Button>
-
-                        {/* Tambah Skor PPH */}
-                        <Button
-                            onClick={handleOpenCreate}
-                            className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Skor PPH
-                        </Button>
-                    </div>
-                </div>
+                            {/* Tambah Skor PPH */}
+                            <Button
+                                onClick={handleOpenCreate}
+                                className="h-9 gap-1.5 rounded-xl px-4 bg-white text-[#006565] text-xs font-extrabold shadow-sm hover:bg-emerald-50 cursor-pointer sm:ml-auto"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Skor PPH
+                            </Button>
+                        </>
+                    }
+                />
 
                 {/* Statistics Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Total Tahun Tercatat
-                            </CardTitle>
-                            <Award className="size-4 text-emerald-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                <Award className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
                                 {statistics.total_years} Tahun
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Terakhir: Tahun {statistics.latest_year}
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Rata-rata Skor PPH
-                            </CardTitle>
-                            <TrendingUp className="size-4 text-teal-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-teal-600 dark:text-teal-400">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+                                <TrendingUp className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-teal-600 dark:text-teal-400">
                                 {statistics.avg_score.toFixed(2)}
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Target RENSTRA {statistics.latest_year}: {statistics.latest_target_renstra?.toFixed(2) ?? '94.00'}
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Skor Tertinggi
-                            </CardTitle>
-                            <PieChart className="size-4 text-blue-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                                <PieChart className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
                                 {statistics.max_score.toFixed(2)}
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Capaian skor tertinggi
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
 
-                    <Card className="border-slate-200/80 shadow-xs dark:border-slate-800">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Card className="flex flex-col justify-between rounded-2xl border-slate-200/80 p-5 shadow-xs dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 Master Kelompok Pangan
-                            </CardTitle>
-                            <Apple className="size-4 text-amber-600" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
+                            </span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+                                <Apple className="size-4" />
+                            </span>
+                        </div>
+                        <div className="mt-3">
+                            <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
                                 {statistics.total_food_groups} Kelompok
                             </div>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                 Dinamis & dapat disesuaikan
                             </p>
-                        </CardContent>
+                        </div>
                     </Card>
                 </div>
 
