@@ -2603,7 +2603,10 @@ export default function SppdDalamKotaIndex({
                                                             <SelectTrigger className="h-10 w-full min-w-0 overflow-hidden border-teal-300 bg-white text-xs font-semibold [&>span]:truncate dark:bg-neutral-900">
                                                                 <SelectValue placeholder="-- Pilih Sub Kegiatan --" />
                                                             </SelectTrigger>
-                                                            <SelectContent>
+                                                            <SelectContent
+                                                                position="popper"
+                                                                className="w-[var(--radix-select-trigger-width)] max-w-[92vw] max-h-72"
+                                                            >
                                                                 {subKegiatans.map(
                                                                     (sk) => (
                                                                         <SelectItem
@@ -2613,6 +2616,7 @@ export default function SppdDalamKotaIndex({
                                                                             value={String(
                                                                                 sk.id
                                                                             )}
+                                                                            className="whitespace-normal py-2 text-xs leading-snug"
                                                                         >
                                                                             [
                                                                             {
@@ -3810,7 +3814,10 @@ export default function SppdDalamKotaIndex({
                                                 <SelectTrigger className="h-9 w-full min-w-0 overflow-hidden bg-white text-xs [&>span]:truncate dark:bg-neutral-900">
                                                     <SelectValue placeholder="Filter Sub Kegiatan" />
                                                 </SelectTrigger>
-                                                <SelectContent>
+                                                <SelectContent
+                                                    position="popper"
+                                                    className="w-[var(--radix-select-trigger-width)] max-w-[92vw] max-h-72"
+                                                >
                                                     <SelectItem value="ALL">
                                                         Semua Sub Kegiatan
                                                     </SelectItem>
@@ -3820,6 +3827,7 @@ export default function SppdDalamKotaIndex({
                                                             value={String(
                                                                 sk.id
                                                             )}
+                                                            className="whitespace-normal py-2 text-xs leading-snug"
                                                         >
                                                             [
                                                             {

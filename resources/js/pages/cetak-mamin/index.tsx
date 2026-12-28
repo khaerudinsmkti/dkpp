@@ -566,11 +566,15 @@ export default function CetakMaminIndex({
                                         <SelectTrigger className="h-10 w-full min-w-0 overflow-hidden border-teal-300 bg-white text-xs font-semibold [&>span]:truncate dark:bg-neutral-900">
                                             <SelectValue placeholder="-- Pilih Sub Kegiatan --" />
                                         </SelectTrigger>
-                                        <SelectContent>
+                                        <SelectContent
+                                            position="popper"
+                                            className="w-[var(--radix-select-trigger-width)] max-w-[92vw] max-h-72"
+                                        >
                                             {visibleSubKegiatans.map((sk) => (
                                                 <SelectItem
                                                     key={`${sk.id}-${sk.tahun_anggaran || 'x'}`}
                                                     value={String(sk.id)}
+                                                    className="whitespace-normal py-2 text-xs leading-snug"
                                                 >
                                                     [{sk.kode_sub_kegiatan}]{' '}
                                                     {sk.sub_kegiatan}
@@ -1228,11 +1232,15 @@ export default function CetakMaminIndex({
                                 <SelectTrigger className="h-9 w-full min-w-0 overflow-hidden text-xs [&>span]:truncate">
                                     <SelectValue placeholder="Pilih Sub Kegiatan" />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent
+                                    position="popper"
+                                    className="w-[var(--radix-select-trigger-width)] max-w-[92vw] max-h-72"
+                                >
                                     {(allSubKegiatans || subKegiatans).map((sk) => (
                                         <SelectItem
                                             key={sk.id}
                                             value={String(sk.id)}
+                                            className="whitespace-normal py-2 text-xs leading-snug"
                                         >
                                             [{sk.kode_sub_kegiatan}]{' '}
                                             {sk.sub_kegiatan}
