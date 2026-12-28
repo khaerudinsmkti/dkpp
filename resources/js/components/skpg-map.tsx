@@ -3,6 +3,7 @@ import {
     Activity,
     CheckCircle2,
     Download,
+    ExternalLink,
     Eye,
     EyeOff,
     FileText,
@@ -19,12 +20,19 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     INDRAMAYU_KECAMATAN_FEATURES,
     INDRAMAYU_MAINLAND_VIEWBOX,
     INDRAMAYU_MAP_VIEWBOX,
     type KecamatanMapFeature,
 } from '@/data/indramayu-map';
-import { generateSkpgPdfReport, generateSkpgPngReport } from '@/lib/skpg-pdf';
+import { generateSkpgPdfBlob, generateSkpgPngReport } from '@/lib/skpg-pdf';
 
 export interface SkpgKecamatanItem {
     id?: number | null;
@@ -92,11 +100,11 @@ export function getStatusColor(status: string | undefined): {
             };
         case 'WASPADA':
             return {
-                fill: '#f59e0b', // Amber 500
-                hoverFill: '#d97706',
-                border: '#92400e',
-                bgClass: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800',
-                textClass: 'text-amber-600 dark:text-amber-400',
+                fill: '#facc15', // Yellow 400
+                hoverFill: '#eab308',
+                border: '#a16207',
+                bgClass: 'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-950/70 dark:text-yellow-300 dark:border-yellow-800',
+                textClass: 'text-yellow-600 dark:text-yellow-400',
                 badgeLabel: 'WASPADA',
             };
         case 'AMAN':
@@ -151,6 +159,7 @@ export default function SkpgMap({
     const [zoomLevel, setZoomLevel] = useState<number>(1);
     const [isExporting, setIsExporting] = useState<boolean>(false);
     const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+    const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
 
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const svgRef = useRef<SVGSVGElement>(null);
@@ -223,20 +232,24 @@ export default function SkpgMap({
         });
     };
 
-    // Download Map Report as Official A4 Landscape PDF (matching Bapanas cartography format)
+    // Generate Map Report as Official A4 Landscape PDF and open Preview Modal
     const handleDownloadPdf = async () => {
         if (isExportingPdf) return;
         setIsExportingPdf(true);
         try {
             const effectiveMonth = month || items[0]?.month || new Date().getMonth() + 1;
             const effectiveYear = year || items[0]?.year || new Date().getFullYear();
-            await generateSkpgPdfReport({
+            const result = await generateSkpgPdfBlob({
                 items,
                 selectedIndicator,
                 indicatorLabel,
                 month: effectiveMonth,
                 year: effectiveYear,
             });
+            if (pdfPreview?.url) {
+                URL.revokeObjectURL(pdfPreview.url);
+            }
+            setPdfPreview({ url: result.url, filename: result.filename });
         } catch (error) {
             console.error('Failed to generate PDF:', error);
             alert('Terjadi kesalahan saat memproses laporan PDF. Silakan coba kembali.');
@@ -616,10 +629,10 @@ export default function SkpgMap({
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 shadow-xs border border-amber-200 dark:bg-slate-900 dark:border-amber-800">
-                            <span className="h-3.5 w-3.5 rounded-full bg-amber-500 ring-2 ring-amber-200 dark:ring-amber-800" />
+                        <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 shadow-xs border border-yellow-300 dark:bg-slate-900 dark:border-yellow-800">
+                            <span className="h-3.5 w-3.5 rounded-full bg-yellow-400 ring-2 ring-yellow-200 dark:ring-yellow-800" />
                             <div>
-                                <span className="block text-xs font-black text-amber-800 dark:text-amber-300 leading-none">
+                                <span className="block text-xs font-black text-yellow-700 dark:text-yellow-300 leading-none">
                                     WASPADA ({legendCounts.waspada})
                                 </span>
                                 <span className="text-[10px] text-slate-400">Perlu Pemantauan</span>
@@ -710,6 +723,61 @@ export default function SkpgMap({
                     </div>
                 </div>
             )}
+
+            {/* Modal Preview PDF Peta SKPG */}
+            <Dialog
+                open={pdfPreview !== null}
+                onOpenChange={(open) => {
+                    if (!open && pdfPreview) {
+                        URL.revokeObjectURL(pdfPreview.url);
+                        setPdfPreview(null);
+                    }
+                }}
+            >
+                <DialogContent className="w-[96vw] max-w-[96vw] sm:max-w-[96vw] h-[92vh] flex flex-col p-4 sm:p-5 rounded-2xl">
+                    <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+                        <div>
+                            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                                Preview PDF Peta SKPG — {indicatorLabel}
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-slate-500">
+                                Preview laporan peta resmi SKPG A4 Landscape sebelum diunduh.
+                            </DialogDescription>
+                        </div>
+                        {pdfPreview && (
+                            <div className="flex items-center gap-2 shrink-0 mr-6">
+                                <a
+                                    href={pdfPreview.url}
+                                    download={pdfPreview.filename}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 transition-colors"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    Unduh PDF
+                                </a>
+                                <a
+                                    href={pdfPreview.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006565] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#005050] transition-colors"
+                                >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    Buka di Tab Baru
+                                </a>
+                            </div>
+                        )}
+                    </DialogHeader>
+                    <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                        {pdfPreview && (
+                            <iframe
+                                src={pdfPreview.url}
+                                title="Preview PDF Peta SKPG"
+                                className="w-full h-full border-0"
+                            />
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

@@ -602,7 +602,7 @@ export default function SkpgPublicPage({
                                                         : summary.overall_status === 'SIAGA'
                                                           ? 'bg-orange-500 text-white'
                                                           : summary.overall_status === 'WASPADA'
-                                                            ? 'bg-amber-500 text-white'
+                                                            ? 'bg-yellow-400 text-yellow-950'
                                                             : 'bg-emerald-500 text-white'
                                                 }`}
                                             >
@@ -630,8 +630,8 @@ export default function SkpgPublicPage({
                                                 AMAN
                                             </span>
                                         </div>
-                                        <div className="rounded-2xl bg-amber-500/20 border border-amber-400/30 p-2">
-                                            <span className="block text-2xl font-black text-amber-300">
+                                        <div className="rounded-2xl bg-yellow-400/20 border border-yellow-300/40 p-2">
+                                            <span className="block text-2xl font-black text-yellow-300">
                                                 {summary.count_waspada}
                                             </span>
                                             <span className="text-[10px] font-extrabold text-amber-100 uppercase">
@@ -665,8 +665,8 @@ export default function SkpgPublicPage({
                                                 AMAN (Hijau)
                                             </span>
                                         </div>
-                                        <div className="rounded-2xl bg-amber-500/20 border border-amber-400/30 p-2.5">
-                                            <span className="block text-2xl font-black text-amber-300">
+                                        <div className="rounded-2xl bg-yellow-400/20 border border-yellow-300/40 p-2.5">
+                                            <span className="block text-2xl font-black text-yellow-300">
                                                 {summary.count_waspada}
                                             </span>
                                             <span className="text-[10px] font-extrabold text-amber-100 uppercase">
@@ -775,7 +775,7 @@ export default function SkpgPublicPage({
                                 } else if ((counts.SIAGA ?? 0) > 0) {
                                     alertBadge = <span className="text-orange-400 font-black">! {counts.SIAGA}</span>;
                                 } else if (counts.WASPADA > 0) {
-                                    alertBadge = <span className="text-amber-400 font-black">! {counts.WASPADA}</span>;
+                                    alertBadge = <span className="text-yellow-400 font-black">! {counts.WASPADA}</span>;
                                 } else {
                                     alertBadge = <span>✓ {counts.AMAN}</span>;
                                 }
@@ -783,7 +783,7 @@ export default function SkpgPublicPage({
                                 if ((counts.RENTAN ?? 0) > 0) {
                                     alertBadge = <span className="text-rose-400 font-black">! {counts.RENTAN}</span>;
                                 } else if (counts.WASPADA > 0) {
-                                    alertBadge = <span className="text-amber-400 font-black">! {counts.WASPADA}</span>;
+                                    alertBadge = <span className="text-yellow-400 font-black">! {counts.WASPADA}</span>;
                                 } else {
                                     alertBadge = <span>✓ {counts.AMAN}</span>;
                                 }
@@ -843,7 +843,7 @@ export default function SkpgPublicPage({
                                 <Badge className="bg-emerald-600 text-white font-bold text-[10px]">
                                     Aman: {summary.indicator_counts[selectedIndicator]?.AMAN ?? 0}
                                 </Badge>
-                                <Badge className="bg-amber-500 text-white font-bold text-[10px]">
+                                <Badge className="bg-yellow-400 text-yellow-950 font-bold text-[10px]">
                                     Waspada: {summary.indicator_counts[selectedIndicator]?.WASPADA ?? 0}
                                 </Badge>
                                 {isClimate ? (
@@ -1019,23 +1019,23 @@ export default function SkpgPublicPage({
                         </div>
 
                         {/* CARD 2: KECAMATAN WASPADA */}
-                        <div className="flex flex-col rounded-3xl border border-amber-200/90 bg-amber-50/40 p-5 shadow-sm backdrop-blur-sm dark:border-amber-800/60 dark:bg-amber-950/20">
+                        <div className="flex flex-col rounded-3xl border border-yellow-300/90 bg-yellow-50/50 p-5 shadow-sm backdrop-blur-sm dark:border-yellow-800/60 dark:bg-yellow-950/20">
                             {/* Card 2 Header */}
-                            <div className="flex items-center justify-between border-b border-amber-200/80 pb-4 dark:border-amber-800/60">
+                            <div className="flex items-center justify-between border-b border-yellow-200/80 pb-4 dark:border-yellow-800/60">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-md shadow-amber-500/20">
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-yellow-400 text-yellow-950 shadow-md shadow-yellow-400/20">
                                         <ShieldAlert className="h-6 w-6" />
                                     </div>
                                     <div>
-                                        <h4 className="text-base font-black tracking-tight text-amber-950 dark:text-amber-100">
+                                        <h4 className="text-base font-black tracking-tight text-yellow-950 dark:text-yellow-100">
                                             KECAMATAN WASPADA
                                         </h4>
-                                        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300/90">
+                                        <p className="text-[11px] font-medium text-yellow-700 dark:text-yellow-300/90">
                                             Perlu Pemantauan Berkala
                                         </p>
                                     </div>
                                 </div>
-                                <Badge className="rounded-xl border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-800 shadow-xs dark:border-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                <Badge className="rounded-xl border border-yellow-300 bg-yellow-100 px-2.5 py-1 text-xs font-black text-yellow-800 shadow-xs dark:border-yellow-800 dark:bg-yellow-900/60 dark:text-yellow-200">
                                     {waspadaItems.length} Kecamatan
                                 </Badge>
                             </div>
@@ -1489,7 +1489,7 @@ export default function SkpgPublicPage({
                                                         } else if (status === 'RENTAN') {
                                                             badgeBg = 'bg-rose-500 text-white border-rose-600 font-black shadow-xs';
                                                         } else if (status === 'WASPADA') {
-                                                            badgeBg = 'bg-amber-400 text-amber-950 border-amber-500 font-black shadow-xs';
+                                                            badgeBg = 'bg-yellow-300 text-yellow-950 border-yellow-400 font-black shadow-xs';
                                                         }
 
                                                         return (
@@ -1524,7 +1524,7 @@ export default function SkpgPublicPage({
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                    <span className="inline-block h-3.5 w-3.5 rounded-md bg-amber-400 border border-amber-500 shadow-xs" />
+                                    <span className="inline-block h-3.5 w-3.5 rounded-md bg-yellow-300 border border-yellow-400 shadow-xs" />
                                     <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">
                                         KUNING: WASPADA
                                     </span>

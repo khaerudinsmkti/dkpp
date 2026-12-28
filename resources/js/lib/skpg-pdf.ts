@@ -767,7 +767,9 @@ async function renderSkpgReportCanvas(
     return { canvas, canvasWidth, canvasHeight, slug, monthStr, year };
 }
 
-export async function generateSkpgPdfReport(options: GenerateSkpgPdfOptions): Promise<void> {
+export async function generateSkpgPdfBlob(
+    options: GenerateSkpgPdfOptions
+): Promise<{ blob: Blob; url: string; filename: string }> {
     const { canvas, canvasWidth, canvasHeight, slug, monthStr, year } = await renderSkpgReportCanvas(options);
 
     // Convert Canvas to JPEG and Build A4 Landscape PDF
@@ -787,19 +789,26 @@ export async function generateSkpgPdfReport(options: GenerateSkpgPdfOptions): Pr
 
     // Package into compliant A4 Landscape PDF
     const pdfBlob = createPdfFromJpeg(jpegBytes, canvasWidth, canvasHeight);
+    const url = URL.createObjectURL(pdfBlob);
+    const filename = `Peta_${slug}_Indramayu_${monthStr}_${year}.pdf`;
+
+    return { blob: pdfBlob, url, filename };
+}
+
+export async function generateSkpgPdfReport(options: GenerateSkpgPdfOptions): Promise<void> {
+    const { url, filename } = await generateSkpgPdfBlob(options);
 
     // Trigger File Download
-    const downloadUrl = URL.createObjectURL(pdfBlob);
     const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = `Peta_${slug}_Indramayu_${monthStr}_${year}.pdf`;
+    link.href = url;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
 
     // Clean up
     setTimeout(() => {
-        URL.revokeObjectURL(downloadUrl);
+        URL.revokeObjectURL(url);
     }, 10000);
 }
 
