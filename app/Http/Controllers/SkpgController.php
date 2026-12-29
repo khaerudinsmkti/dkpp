@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Skpg;
 use App\Services\SimpleExcelService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -730,5 +732,74 @@ class SkpgController extends Controller
         ];
 
         return $months[$month] ?? "Bulan {$month}";
+    }
+
+    /**
+     * Stream A4 Landscape PDF for the SKPG annual calendar without signature block.
+     */
+    public function calendarPdf(Request $request): HttpResponse
+    {
+        $maxYear = Skpg::max('year') ?? (int) now()->year;
+        $selectedYear = $request->filled('year') ? (int) $request->query('year') : (int) $maxYear;
+
+        $tabMap = [
+            'ikb' => ['label' => 'Komposit', 'isClimate' => false],
+            'ik' => ['label' => 'Ketersediaan', 'isClimate' => false],
+            'ia' => ['label' => 'Keterjangkauan', 'isClimate' => false],
+            'potensi_kering' => ['label' => 'Potensi Kering', 'isClimate' => true],
+            'potensi_basah' => ['label' => 'Potensi Basah', 'isClimate' => true],
+            'kondisi_iklim' => ['label' => 'Kondisi Iklim', 'isClimate' => true],
+        ];
+
+        $tab = (string) $request->query('tab', 'ikb');
+        if (! array_key_exists($tab, $tabMap)) {
+            $tab = 'ikb';
+        }
+        $tabMeta = $tabMap[$tab];
+
+        $annualRecords = Skpg::where('year', $selectedYear)->get();
+        $annualCalendar = [];
+
+        foreach (Skpg::KECAMATAN_LIST as $kecName) {
+            $normName = Skpg::normalizeName($kecName);
+            $annualCalendar[$normName] = [
+                'kecamatan' => $kecName,
+                'kode_kecamatan' => Skpg::KECAMATAN_CODES[$kecName] ?? '',
+                'months' => array_fill(1, 12, null),
+            ];
+        }
+
+        foreach ($annualRecords as $rec) {
+            $normRec = Skpg::normalizeName($rec->kecamatan);
+            if (isset($annualCalendar[$normRec])) {
+                $annualCalendar[$normRec]['months'][(int) $rec->month] = [
+                    'ik' => $rec->ik,
+                    'ia' => $rec->ia,
+                    'ip' => $rec->ip,
+                    'ikb' => $rec->ikb,
+                    'potensi_kering' => $rec->potensi_kering,
+                    'potensi_basah' => $rec->potensi_basah,
+                    'kondisi_iklim' => $rec->kondisi_iklim,
+                ];
+            }
+        }
+
+        $logoDataUri = null;
+        $logoPath = storage_path('app/public/indramayu_logo.png');
+        if (is_file($logoPath)) {
+            $logoDataUri = 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath));
+        }
+
+        $pdf = Pdf::loadView('pdf.skpg-calendar', [
+            'year' => $selectedYear,
+            'tabKey' => $tab,
+            'tabLabel' => $tabMeta['label'],
+            'isClimate' => $tabMeta['isClimate'],
+            'rows' => array_values($annualCalendar),
+            'logoDataUri' => $logoDataUri,
+            'printedAt' => now('Asia/Jakarta')->translatedFormat('d F Y H:i').' WIB',
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->stream("kalender-skpg-indramayu-{$selectedYear}-{$tab}.pdf");
     }
 }

@@ -33,6 +33,13 @@ import SkpgMap, { getStatusColor, type SkpgKecamatanItem } from '@/components/sk
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -281,6 +288,21 @@ export default function SkpgPublicPage({
     };
 
     const [calendarSearch, setCalendarSearch] = useState<string>('');
+    const [calendarPdfPreviewOpen, setCalendarPdfPreviewOpen] = useState<boolean>(false);
+    const [calendarTab, setCalendarTab] = useState<
+        'ikb' | 'ik' | 'ia' | 'potensi_kering' | 'potensi_basah' | 'kondisi_iklim'
+    >('ikb');
+
+    const calendarTabs = [
+        { key: 'ikb', label: 'Komposit', isClimate: false },
+        { key: 'ik', label: 'Ketersediaan', isClimate: false },
+        { key: 'ia', label: 'Keterjangkauan', isClimate: false },
+        { key: 'potensi_kering', label: 'Potensi Kering', isClimate: true },
+        { key: 'potensi_basah', label: 'Potensi Basah', isClimate: true },
+        { key: 'kondisi_iklim', label: 'Kondisi Iklim', isClimate: true },
+    ] as const;
+
+    const activeCalendarTab = calendarTabs.find((t) => t.key === calendarTab) ?? calendarTabs[0];
 
     // Filter calendar rows
     const filteredCalendarData = useMemo(() => {
@@ -295,11 +317,11 @@ export default function SkpgPublicPage({
 
     // Download Calendar as Excel (.csv with UTF-8 BOM for Microsoft Excel)
     const handleDownloadCalendarExcel = () => {
-        const activeLabel = activeIndMeta.label;
+        const activeLabel = activeCalendarTab.label;
         let csvContent = '\uFEFF';
         csvContent += `LAPORAN KALENDER POTENSI KERAWANAN PANGAN DAN GIZI (SKPG)\r\n`;
         csvContent += `KABUPATEN INDRAMAYU TAHUN ${selectedYear}\r\n`;
-        csvContent += `Filter Indikator: ${activeLabel} (${activeIndMeta.short})\r\n`;
+        csvContent += `Tabulasi Indikator: ${activeLabel}\r\n`;
         csvContent += `Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}\r\n\r\n`;
 
         const headers = [
@@ -331,7 +353,7 @@ export default function SkpgPublicPage({
                 if (!mData) {
                     line.push('-');
                 } else {
-                    const status = (mData[selectedIndicator as keyof typeof mData] as string) || mData.ikb || 'AMAN';
+                    const status = (mData[calendarTab as keyof CalendarMonthData] as string) || mData.ikb || 'AMAN';
                     line.push(status);
                 }
             }
@@ -343,168 +365,24 @@ export default function SkpgPublicPage({
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `Kalender_SKPG_Indramayu_${selectedYear}_${selectedIndicator}.csv`;
+        link.download = `Kalender_SKPG_Indramayu_${selectedYear}_${calendarTab}.csv`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
     };
 
-    // Download Calendar as formatted PDF report with DKPP Kop Surat
+    const calendarPdfUrl = useMemo(() => {
+        const params = new URLSearchParams({
+            year: String(selectedYear),
+            tab: calendarTab,
+        });
+        return `/skpg/calendar-pdf?${params.toString()}`;
+    }, [selectedYear, calendarTab]);
+
+    // Open Calendar PDF Preview Modal (no signature block, matching Peta SKPG preview)
     const handleDownloadCalendarPdf = () => {
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Mohon izinkan pop-up browser untuk mencetak / mendownload PDF.');
-            return;
-        }
-
-        const todayStr = new Date().toLocaleDateString('id-ID', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        });
-
-        const monthHeaders = [
-            'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-            'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
-        ];
-
-        let rowsHtml = '';
-        calendarData.forEach((row, idx) => {
-            let cellsHtml = '';
-            for (let m = 1; m <= 12; m++) {
-                const mData = row.months[m];
-                if (!mData) {
-                    cellsHtml += `<td class="cell-empty">-</td>`;
-                } else {
-                    const status = (mData[selectedIndicator as keyof typeof mData] as string) || mData.ikb || 'AMAN';
-                    let cls = 'badge-aman';
-                    let letter = 'A';
-                    if (status === 'AWAS') {
-                        cls = 'badge-awas';
-                        letter = 'AW';
-                    } else if (status === 'SIAGA') {
-                        cls = 'badge-siaga';
-                        letter = 'S';
-                    } else if (status === 'RENTAN') {
-                        cls = 'badge-rentan';
-                        letter = 'R';
-                    } else if (status === 'WASPADA') {
-                        cls = 'badge-waspada';
-                        letter = 'W';
-                    }
-                    cellsHtml += `<td class="cell-status"><span class="badge ${cls}">${letter}</span></td>`;
-                }
-            }
-
-            rowsHtml += `
-                <tr>
-                    <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
-                    <td style="font-weight: 700;">${row.kecamatan}</td>
-                    ${cellsHtml}
-                </tr>
-            `;
-        });
-
-        const htmlContent = `
-            <!DOCTYPE html>
-            <html lang="id">
-            <head>
-                <meta charset="UTF-8">
-                <title>Kalender SKPG Indramayu ${selectedYear} - ${activeIndMeta.label}</title>
-                <style>
-                    @page { size: landscape; margin: 8mm; }
-                    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #0f172a; margin: 0; padding: 12px; font-size: 8.5pt; }
-                    .kop { display: flex; align-items: center; border-bottom: 2.5px solid #006565; padding-bottom: 6px; margin-bottom: 10px; }
-                    .kop-text { flex: 1; text-align: center; }
-                    .kop-text h2 { margin: 0; font-size: 13pt; text-transform: uppercase; color: #004e4e; font-weight: 900; letter-spacing: 0.5px; }
-                    .kop-text h3 { margin: 2px 0; font-size: 11pt; font-weight: 800; color: #0f172a; }
-                    .kop-text p { margin: 0; font-size: 7.5pt; color: #475569; }
-                    .meta-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; background: #f8fafc; padding: 6px 10px; border-radius: 6px; border: 1px solid #e2e8f0; }
-                    .meta-bar div { font-size: 8.5pt; }
-                    .legend-inline { display: flex; gap: 12px; font-size: 8pt; }
-                    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-weight: 800; font-size: 7.5pt; text-align: center; min-width: 16px; }
-                    .badge-aman { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-                    .badge-waspada { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-                    .badge-siaga { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
-                    .badge-awas { background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af; }
-                    .badge-rentan { background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af; }
-                    table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-                    th { background: #006565; color: #ffffff; font-weight: 800; text-align: center; font-size: 8pt; padding: 5px 3px; border: 1px solid #004e4e; }
-                    td { padding: 3.5px 3px; border: 1px solid #cbd5e1; font-size: 8pt; }
-                    tr:nth-child(even) { background-color: #f8fafc; }
-                    .cell-status { text-align: center; }
-                    .cell-empty { text-align: center; color: #94a3b8; font-size: 7.5pt; }
-                    .signature-area { margin-top: 14px; display: flex; justify-content: flex-end; }
-                    .signature-box { text-align: center; width: 220px; font-size: 8.5pt; }
-                    @media print {
-                        .no-print { display: none; }
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="no-print" style="margin-bottom: 10px; background: #e0f2fe; padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 8.5pt; color: #0369a1; font-weight: 600;">Tips: Pada dialog cetak browser, pilih tujuan <strong>Save as PDF (Simpan sebagai PDF)</strong> dengan orientasi Landscape.</span>
-                    <button onclick="window.print()" style="background: #006565; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;">Cetak / Simpan PDF</button>
-                </div>
-
-                <div class="kop">
-                    <div class="kop-text">
-                        <h2>Pemerintah Kabupaten Indramayu</h2>
-                        <h3>Dinas Ketahanan Pangan dan Pertanian</h3>
-                        <p>Jl. Olahraga No. 1, Karanganyar, Kec. Indramayu, Kabupaten Indramayu, Jawa Barat 45213</p>
-                    </div>
-                </div>
-
-                <div class="meta-bar">
-                    <div>
-                        <strong>Laporan:</strong> Kalender Potensi Kerawanan Pangan dan Gizi (SKPG) Tahun ${selectedYear}<br>
-                        <strong>Filter Indikator:</strong> ${activeIndMeta.label} (${activeIndMeta.short})
-                    </div>
-                    <div class="legend-inline">
-                        <span><strong>Keterangan:</strong></span>
-                        <span><span class="badge badge-aman">A</span> Aman</span>
-                        <span><span class="badge badge-waspada">W</span> Waspada</span>
-                        ${
-                            isClimate
-                                ? `<span><span class="badge badge-siaga">S</span> Siaga</span>
-                                   <span><span class="badge badge-awas">AW</span> Awas</span>`
-                                : `<span><span class="badge badge-rentan">R</span> Rentan</span>`
-                        }
-                    </div>
-                </div>
-
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width: 25px;">No</th>
-                            <th style="width: 140px; text-align: left; padding-left: 6px;">Kecamatan</th>
-                            ${monthHeaders.map((m) => `<th>${m}</th>`).join('')}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rowsHtml}
-                    </tbody>
-                </table>
-
-                <div class="signature-area">
-                    <div class="signature-box">
-                        <p style="margin: 0;">Indramayu, ${todayStr}</p>
-                        <p style="margin: 2px 0 45px 0; font-weight: 600;">Kepala Dinas Ketahanan Pangan dan Pertanian<br>Kabupaten Indramayu</p>
-                        <p style="margin: 0; font-weight: 900; text-decoration: underline;">Ir. H. DEDI SUGIYONO, M.Si.</p>
-                        <p style="margin: 0; font-size: 7.5pt; color: #475569;">NIP. 19710412 199803 1 004</p>
-                    </div>
-                </div>
-            </body>
-            </html>
-        `;
-
-        printWindow.document.write(htmlContent);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-            printWindow.print();
-        }, 400);
+        setCalendarPdfPreviewOpen(true);
     };
 
     // Active indicator metadata
@@ -1352,8 +1230,8 @@ export default function SkpgPublicPage({
                                 </h3>
                             </div>
                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                Matriks pemantauan bulanan (Januari - Desember) di 31 kecamatan berdasarkan filter indikator:{' '}
-                                <strong className="text-slate-800 dark:text-slate-200">{activeIndMeta.label}</strong>.
+                                Matriks pemantauan bulanan (Januari - Desember) di 31 kecamatan pada tab:{' '}
+                                <strong className="text-slate-800 dark:text-slate-200">{activeCalendarTab.label}</strong>.
                                 <span className="block mt-0.5 text-[11px] text-[#006565] dark:text-emerald-400 font-medium">
                                     Tampil default 10 kecamatan, gulir (scroll) ke bawah untuk melihat seluruh 31 kecamatan.
                                 </span>
@@ -1400,6 +1278,27 @@ export default function SkpgPublicPage({
                                 <span>Download PDF</span>
                             </Button>
                         </div>
+                    </div>
+
+                    {/* Calendar Tabs */}
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-slate-100/80 p-1.5 dark:border-slate-800 dark:bg-slate-800/70">
+                        {calendarTabs.map((tab) => {
+                            const isActiveTab = calendarTab === tab.key;
+                            return (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setCalendarTab(tab.key)}
+                                    className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                                        isActiveTab
+                                            ? 'bg-[#006565] text-white shadow-sm dark:bg-emerald-600'
+                                            : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900/70 dark:hover:text-white'
+                                    }`}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
                     </div>
 
                     {/* Table Container */}
@@ -1477,7 +1376,7 @@ export default function SkpgPublicPage({
                                                         }
 
                                                         const status =
-                                                            (mData[selectedIndicator as keyof typeof mData] as string) ||
+                                                            (mData[calendarTab as keyof CalendarMonthData] as string) ||
                                                             mData.ikb ||
                                                             'AMAN';
 
@@ -1529,7 +1428,7 @@ export default function SkpgPublicPage({
                                         KUNING: WASPADA
                                     </span>
                                 </div>
-                                {isClimate ? (
+                                {activeCalendarTab.isClimate ? (
                                     <>
                                         <div className="flex items-center gap-1.5">
                                             <span className="inline-block h-3.5 w-3.5 rounded-md bg-orange-500 border border-orange-600 shadow-xs" />
@@ -1555,8 +1454,8 @@ export default function SkpgPublicPage({
                             </div>
 
                             <p className="text-[11px] text-slate-500 font-medium">
-                                *Warna tiap sel bulan otomatis menyesuaikan filter indikator aktif:{' '}
-                                <strong className="text-slate-800 dark:text-white">{activeIndMeta.label}</strong>
+                                *Warna tiap sel bulan otomatis menyesuaikan tab aktif:{' '}
+                                <strong className="text-slate-800 dark:text-white">{activeCalendarTab.label}</strong>
                             </p>
                         </div>
                     </div>
@@ -1583,6 +1482,51 @@ export default function SkpgPublicPage({
                     </div>
                 </div>
             </main>
+
+            {/* Modal Preview PDF Kalender SKPG */}
+            <Dialog open={calendarPdfPreviewOpen} onOpenChange={setCalendarPdfPreviewOpen}>
+                <DialogContent className="w-[96vw] max-w-[96vw] sm:max-w-[96vw] h-[92vh] flex flex-col p-4 sm:p-5 rounded-2xl">
+                    <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+                        <div>
+                            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <Calendar className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                                Preview PDF Kalender SKPG {selectedYear} — {activeCalendarTab.label}
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-slate-500">
+                                Preview laporan kalender potensi kerawanan pangan &amp; gizi A4 Landscape sebelum diunduh.
+                            </DialogDescription>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 mr-6">
+                            <a
+                                href={calendarPdfUrl}
+                                download={`Kalender_SKPG_Indramayu_${selectedYear}_${calendarTab}.pdf`}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 transition-colors"
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                Unduh PDF
+                            </a>
+                            <a
+                                href={calendarPdfUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#006565] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#005050] transition-colors"
+                            >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                Buka di Tab Baru
+                            </a>
+                        </div>
+                    </DialogHeader>
+                    <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                        {calendarPdfPreviewOpen && (
+                            <iframe
+                                src={calendarPdfUrl}
+                                title="Preview PDF Kalender SKPG"
+                                className="w-full h-full border-0"
+                            />
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {/* Portal Footer */}
             <PortalFooter />

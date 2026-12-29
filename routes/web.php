@@ -391,6 +391,7 @@ Route::get('/ikp', [IkpScoreController::class, 'publicIndex'])->name('ikp');
 // Modul Publik SKPG (Sistem Peringatan Dini Kerawanan Pangan dan Gizi)
 Route::get('/skpg', [SkpgController::class, 'publicIndex'])->name('skpg');
 Route::get('/api/skpg/geojson', [SkpgController::class, 'geojson'])->name('skpg.geojson');
+Route::get('/skpg/calendar-pdf', [SkpgController::class, 'calendarPdf'])->name('skpg.calendar-pdf');
 
 // Modul Publik FSVA (Peta Ketahanan dan Kerentanan Pangan / Food Security and Vulnerability Atlas)
 Route::get('/fsva', [FsvaController::class, 'publicIndex'])->name('fsva');
