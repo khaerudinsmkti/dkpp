@@ -19,12 +19,12 @@ export function AdminMiniHero({ icon, title, subtitle, actions, badge }: AdminMi
             <div className="pointer-events-none absolute -bottom-10 left-1/3 h-28 w-28 rounded-full bg-emerald-300/15 blur-xl" />
 
             <div className="relative flex flex-col gap-4">
-                <div className="flex items-start sm:items-center justify-between gap-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
                     <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 border border-white/20 text-white backdrop-blur-xs shadow-sm">
                             {icon}
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                             <h1 className="text-lg font-black tracking-tight text-white sm:text-2xl">
                                 {title}
                             </h1>
@@ -35,7 +35,7 @@ export function AdminMiniHero({ icon, title, subtitle, actions, badge }: AdminMi
                             )}
                         </div>
                     </div>
-                    {badge && <div className="shrink-0">{badge}</div>}
+                    {badge && <div className="shrink-0 self-start sm:self-center">{badge}</div>}
                 </div>
 
                 {actions && (
