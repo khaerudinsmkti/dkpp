@@ -89,6 +89,7 @@ foreach ($c in $commodities) {
             $apiLegend = ([string]$series.legend) -replace "^Harga\s+", ""
             $finalLocName = if ($apiLegend) { $apiLegend } else { $locationName }
 
+            $entryCount = 0
             foreach ($entry in $series.result) {
                 $dStr = [string]$entry.date
                 if ($dStr -notmatch "^\d{4}-\d{2}-\d{2}$") { continue }
@@ -108,8 +109,9 @@ foreach ($c in $commodities) {
                     date           = $dStr
                     price          = $priceVal
                 }
+                $entryCount++
             }
-            Write-Host "OK: $finalName (ID $cid)" -ForegroundColor DarkGray
+            Write-Host "OK: $finalName (ID $cid) - $entryCount data" -ForegroundColor DarkGray
         } else {
             Write-Warning "Gagal tarik $cname (ID $cid): Status $($res.status) $($res.message)"
         }
@@ -120,8 +122,8 @@ foreach ($c in $commodities) {
 }
 
 if ($itemsToPush.Count -eq 0) {
-    Write-Error "Tidak ada data harga yang berhasil ditarik dari Silinda."
-    exit 1
+    Write-Host "INFO: Belum ada data harga di Silinda untuk rentang $BeginDate s.d. $EndDate (kemungkinan data hari ini belum diinput di server Silinda)." -ForegroundColor Yellow
+    exit 0
 }
 
 Write-Host "Mengirim $($itemsToPush.Count) baris data ke $VpsUrl/api/silinda-push..."

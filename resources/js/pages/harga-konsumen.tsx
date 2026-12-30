@@ -3500,24 +3500,6 @@ export default function HargaKonsumen({
                                         </div>
                                     )}
 
-                                    {/* Indikator Status Warna Batang HET (Mingguan & Bulanan) */}
-                                    {chartTab !== 'daily' && (
-                                        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px] border border-slate-200/80 shadow-2xs w-full sm:w-auto">
-                                            <span className="font-bold text-slate-600">Status HET:</span>
-                                            <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                                                <span className="h-2 w-2 rounded-full bg-[#006565]" />
-                                                Normal
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 font-medium text-amber-700">
-                                                <span className="h-2 w-2 rounded-full bg-amber-500" />
-                                                Kuning (1-10%)
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 font-medium text-rose-700">
-                                                <span className="h-2 w-2 rounded-full bg-rose-500" />
-                                                Merah (&gt;10%)
-                                            </span>
-                                        </div>
-                                    )}
                                 </div>
 
                                 {/* Area Canvas Grafik */}
@@ -3773,11 +3755,51 @@ export default function HargaKonsumen({
                                                     />
                                                     <Legend
                                                         verticalAlign="top"
-                                                        align="right"
-                                                        wrapperStyle={{ paddingBottom: '12px', fontSize: '11px' }}
-                                                        formatter={(value) =>
-                                                            value === 'price' ? 'Harga Pasar' : 'Batas HET'
-                                                        }
+                                                        content={({ payload }) => (
+                                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-[11px]">
+                                                                {/* Status HET di pojok kiri atas */}
+                                                                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1 border border-slate-200/80 shadow-2xs">
+                                                                    <span className="font-bold text-slate-600">Status HET:</span>
+                                                                    <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                                                                        <span className="h-2 w-2 rounded-full bg-[#006565]" />
+                                                                        Normal
+                                                                    </span>
+                                                                    <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                                                                        <span className="h-2 w-2 rounded-full bg-amber-500" />
+                                                                        Kuning (1-10%)
+                                                                    </span>
+                                                                    <span className="inline-flex items-center gap-1 font-medium text-rose-700">
+                                                                        <span className="h-2 w-2 rounded-full bg-rose-500" />
+                                                                        Merah (&gt;10%)
+                                                                    </span>
+                                                                </div>
+
+                                                                {/* Batas HET & Harga Pasar di pojok kanan atas */}
+                                                                <div className="flex items-center gap-3.5 font-semibold ml-auto">
+                                                                    {(payload || []).map((entry: any) => {
+                                                                        const isPrice = entry.dataKey === 'price' || entry.value === 'price';
+                                                                        return (
+                                                                            <span
+                                                                                key={entry.value}
+                                                                                className="inline-flex items-center gap-1.5"
+                                                                                style={{ color: isPrice ? '#006565' : '#ef4444' }}
+                                                                            >
+                                                                                {isPrice ? (
+                                                                                    <span className="inline-block h-2.5 w-3.5 rounded-[2px] bg-[#006565]" />
+                                                                                ) : (
+                                                                                    <span className="inline-flex items-center">
+                                                                                        <span className="h-0.5 w-1.5 bg-red-500" />
+                                                                                        <span className="h-1.5 w-1.5 rounded-full border border-red-500 bg-white" />
+                                                                                        <span className="h-0.5 w-1.5 bg-red-500" />
+                                                                                    </span>
+                                                                                )}
+                                                                                <span>{isPrice ? 'Harga Pasar' : 'Batas HET'}</span>
+                                                                            </span>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     />
                                                     <Bar
                                                         dataKey="price"
