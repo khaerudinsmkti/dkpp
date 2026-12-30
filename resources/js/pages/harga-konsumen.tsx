@@ -3503,7 +3503,7 @@ export default function HargaKonsumen({
                                 </div>
 
                                 {/* Area Canvas Grafik */}
-                                <div className="mt-6 h-[340px] w-full overflow-x-auto">
+                                <div className="mt-2 h-[340px] w-full overflow-x-auto">
                                     <div
                                         className="h-full w-full"
                                         style={{
@@ -3695,7 +3695,7 @@ export default function HargaKonsumen({
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <ComposedChart
                                                     data={chartPoints}
-                                                    margin={{ top: 25, right: 15, left: 10, bottom: 0 }}
+                                                    margin={{ top: 6, right: 15, left: 10, bottom: 0 }}
                                                 >
                                                     <defs>
                                                         <linearGradient id="barEmeraldGrad" x1="0" y1="0" x2="0" y2="1">
@@ -3755,6 +3755,7 @@ export default function HargaKonsumen({
                                                     />
                                                     <Legend
                                                         verticalAlign="top"
+                                                        wrapperStyle={{ marginTop: '-6px', paddingBottom: '6px' }}
                                                         content={({ payload }) => (
                                                             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-[11px]">
                                                                 {/* Status HET di pojok kiri atas */}
