@@ -95,6 +95,15 @@ interface EditableRow extends EntryRecord {
     isSendingRow?: boolean;
 }
 
+interface AutoCopySettingInfo {
+    enabled: boolean;
+    time: string;
+    target: 'today' | 'tomorrow';
+    last_date: string | null;
+    last_at: string | null;
+    last_summary: string | null;
+}
+
 interface PageProps {
     selectedDate: string;
     previousDate: string | null;
@@ -103,6 +112,7 @@ interface PageProps {
     entries: EntryRecord[];
     masterKomoditas: KomoditasMaster[];
     tokenStatus: TokenStatusInfo;
+    autoCopySetting?: AutoCopySettingInfo;
 }
 
 function getXsrfToken(): string {
@@ -176,6 +186,14 @@ export default function HargaPanganIndex({
     entries: initialEntries = [],
     masterKomoditas = [],
     tokenStatus,
+    autoCopySetting = {
+        enabled: true,
+        time: '05:30',
+        target: 'tomorrow',
+        last_date: null,
+        last_at: null,
+        last_summary: null,
+    },
 }: PageProps) {
     const toEditableRows = (list: EntryRecord[]): EditableRow[] =>
         list.map((e, idx) => ({
@@ -206,6 +224,50 @@ export default function HargaPanganIndex({
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
     const [isTableFullscreen, setIsTableFullscreen] = useState(false);
+
+    // Jadwal Auto Salin Harian
+    const [autoCopyModalOpen, setAutoCopyModalOpen] = useState(false);
+    const [autoCopyEnabled, setAutoCopyEnabled] = useState<boolean>(autoCopySetting.enabled);
+    const [autoCopyTime, setAutoCopyTime] = useState<string>(autoCopySetting.time || '05:30');
+    const [autoCopyTarget, setAutoCopyTarget] = useState<'today' | 'tomorrow'>(
+        autoCopySetting.target || 'tomorrow'
+    );
+    const [isSavingAutoCopy, setIsSavingAutoCopy] = useState(false);
+
+    useEffect(() => {
+        setAutoCopyEnabled(autoCopySetting.enabled);
+        setAutoCopyTime(autoCopySetting.time || '05:30');
+        setAutoCopyTarget(autoCopySetting.target || 'tomorrow');
+    }, [autoCopySetting.enabled, autoCopySetting.time, autoCopySetting.target]);
+
+    const handleSaveAutoCopySchedule = () => {
+        setIsSavingAutoCopy(true);
+        router.post(
+            '/harga-pangan/auto-copy-schedule',
+            {
+                enabled: autoCopyEnabled,
+                time: autoCopyTime,
+                target: autoCopyTarget,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    const targetText =
+                        autoCopyTarget === 'tomorrow' ? 'untuk Besok' : 'untuk Hari Ini';
+                    toast.success(
+                        autoCopyEnabled
+                            ? `Jadwal auto salin disimpan (${autoCopyTime} WIB, ${targetText}).`
+                            : 'Auto salin harian dinonaktifkan.'
+                    );
+                    setAutoCopyModalOpen(false);
+                },
+                onError: () => {
+                    toast.error('Gagal menyimpan jadwal auto salin.');
+                },
+                onFinish: () => setIsSavingAutoCopy(false),
+            }
+        );
+    };
 
     useEffect(() => {
         if (!isTableFullscreen) return;
@@ -891,6 +953,27 @@ export default function HargaPanganIndex({
                                     Salin dari Tanggal Lain...
                                 </Button>
                             )}
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAutoCopyModalOpen(true)}
+                                className={`h-9 gap-1.5 text-xs font-bold ${
+                                    autoCopySetting.enabled
+                                        ? 'border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100'
+                                        : 'border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                                }`}
+                                title="Kelola jam auto salin harian dari hari sebelumnya"
+                            >
+                                <Clock className="size-3.5" />
+                                <span>
+                                    Auto Salin:{' '}
+                                    {autoCopySetting.enabled
+                                        ? `${autoCopySetting.time} WIB (${autoCopySetting.target === 'tomorrow' ? 'Untuk Besok' : 'Hari Ini'})`
+                                        : 'Nonaktif'}
+                                </span>
+                            </Button>
                         </div>
                     </CardContent>
                 </Card>
@@ -1688,6 +1771,127 @@ export default function HargaPanganIndex({
                                     <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                                 )}
                                 Salin Data Sekarang
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
+                {/* DIALOG KELOLA JADWAL AUTO SALIN HARIAN */}
+                <Dialog
+                    open={autoCopyModalOpen}
+                    onOpenChange={setAutoCopyModalOpen}
+                >
+                    <DialogContent className="sm:max-w-md rounded-2xl">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-base font-extrabold">
+                                <Clock className="size-4 text-[#006565]" />
+                                Kelola Jam Auto Salin Harian
+                            </DialogTitle>
+                            <DialogDescription className="text-xs">
+                                Sistem akan otomatis menyalin data dari tanggal terakhir sebelumnya ke hari ini jika tabel hari ini masih kosong.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-4 py-2">
+                            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 cursor-pointer dark:border-slate-800 dark:bg-slate-900/50">
+                                <input
+                                    type="checkbox"
+                                    checked={autoCopyEnabled}
+                                    onChange={(e) =>
+                                        setAutoCopyEnabled(e.target.checked)
+                                    }
+                                    className="mt-0.5 rounded border-neutral-300 text-[#006565]"
+                                />
+                                <div>
+                                    <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                                        Aktifkan Auto Salin Harian
+                                    </span>
+                                    <span className="block text-[11px] text-slate-500">
+                                        Jika diaktifkan, data hari sebelumnya otomatis disalin setiap hari pada jam yang ditentukan.
+                                    </span>
+                                </div>
+                            </label>
+
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold">
+                                    Target Tanggal Salin
+                                </Label>
+                                <Select
+                                    value={autoCopyTarget}
+                                    onValueChange={(val) =>
+                                        setAutoCopyTarget(
+                                            val === 'today' ? 'today' : 'tomorrow'
+                                        )
+                                    }
+                                    disabled={!autoCopyEnabled}
+                                >
+                                    <SelectTrigger className="h-9 text-xs font-semibold">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="tomorrow">
+                                            Salin data hari ini untuk Besok (H+1)
+                                        </SelectItem>
+                                        <SelectItem value="today">
+                                            Salin data sebelumnya untuk Hari Ini (H)
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-[11px] text-slate-500">
+                                    Pilih <strong>Untuk Besok (H+1)</strong> jika ingin menyalin data hari ini (misal jam 13:05 WIB) agar siap dikirim besok pagi.
+                                </p>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-bold">
+                                    Jam Auto Salin (WIB)
+                                </Label>
+                                <Input
+                                    type="time"
+                                    value={autoCopyTime}
+                                    onChange={(e) =>
+                                        setAutoCopyTime(e.target.value)
+                                    }
+                                    disabled={!autoCopyEnabled}
+                                    className="h-9 text-xs font-semibold"
+                                />
+                            </div>
+
+                            {autoCopySetting.last_at && (
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-[11px] text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+                                    <div className="font-bold">
+                                        Eksekusi Terakhir: {autoCopySetting.last_at}
+                                    </div>
+                                    {autoCopySetting.last_summary && (
+                                        <div className="mt-0.5 text-emerald-700 dark:text-emerald-300">
+                                            {autoCopySetting.last_summary}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAutoCopyModalOpen(false)}
+                                className="text-xs font-bold"
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={isSavingAutoCopy || !autoCopyTime}
+                                onClick={handleSaveAutoCopySchedule}
+                                className="bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
+                            >
+                                {isSavingAutoCopy && (
+                                    <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                )}
+                                Simpan Jadwal
                             </Button>
                         </DialogFooter>
                     </DialogContent>

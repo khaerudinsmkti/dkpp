@@ -8,6 +8,11 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('harga-pangan:auto-copy')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping(15);
+
 Schedule::command('panel-harga:auto-send')
     ->everyMinute()
     ->timezone('Asia/Jakarta')

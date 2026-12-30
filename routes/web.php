@@ -699,6 +699,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/copy-previous', [\App\Http\Controllers\HargaPanganController::class, 'copyFromDate'])
             ->middleware('module.permission:panel_harga,create')
             ->name('copy-previous');
+        Route::post('/auto-copy-schedule', [\App\Http\Controllers\HargaPanganController::class, 'updateAutoCopySchedule'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('auto-copy-schedule');
         Route::post('/entries/{entry}/send', [\App\Http\Controllers\HargaPanganController::class, 'sendEntry'])
             ->middleware('module.permission:panel_harga,create')
             ->name('entries.send');

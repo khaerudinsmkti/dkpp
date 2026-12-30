@@ -81,6 +81,17 @@ class HargaPanganController extends Controller
             'token_is_expired' => $setting?->token_expires_at ? $setting->token_expires_at->isPast() : false,
         ];
 
+        $autoCopySetting = [
+            'enabled' => (bool) ($setting?->auto_copy_if_empty ?? true),
+            'time' => $setting?->auto_copy_time ?: '05:30',
+            'target' => ($setting?->auto_copy_target === 'today') ? 'today' : 'tomorrow',
+            'last_date' => $setting?->last_auto_copy_date?->format('Y-m-d'),
+            'last_at' => $setting?->last_auto_copy_at
+                ? $setting->last_auto_copy_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+                : null,
+            'last_summary' => $setting?->last_auto_copy_summary,
+        ];
+
         return Inertia::render('harga-pangan/index', [
             'selectedDate' => $requestedDate,
             'previousDate' => $previousDate,
@@ -89,6 +100,7 @@ class HargaPanganController extends Controller
             'entries' => $entries,
             'masterKomoditas' => PanelHargaController::MASTER_KOMODITAS,
             'tokenStatus' => $tokenStatus,
+            'autoCopySetting' => $autoCopySetting,
         ]);
     }
 
@@ -472,5 +484,42 @@ class HargaPanganController extends Controller
                 ? $entry->last_sent_at->copy()->timezone('Asia/Jakarta')->format('d M Y H:i:s').' WIB'
                 : null,
         ];
+    }
+
+    public function updateAutoCopySchedule(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'time' => ['required', 'date_format:H:i'],
+            'target' => ['required', 'in:today,tomorrow'],
+        ]);
+
+        $setting = PanelHargaSetting::first();
+        if (! $setting) {
+            $setting = PanelHargaSetting::create([
+                'api_url' => PanelHargaSetting::DEFAULT_API_URL,
+                'auto_send_enabled' => false,
+                'auto_send_start_time' => '06:00',
+                'auto_send_end_time' => '07:00',
+                'auto_copy_if_empty' => (bool) $validated['enabled'],
+                'auto_copy_time' => $validated['time'],
+                'auto_copy_target' => $validated['target'],
+                'updated_by' => auth()->id(),
+            ]);
+        } else {
+            $setting->update([
+                'auto_copy_if_empty' => (bool) $validated['enabled'],
+                'auto_copy_time' => $validated['time'],
+                'auto_copy_target' => $validated['target'],
+                'updated_by' => auth()->id(),
+            ]);
+        }
+
+        $targetLabel = $validated['target'] === 'tomorrow' ? 'untuk besok' : 'untuk hari ini';
+        $statusLabel = $validated['enabled']
+            ? "diaktifkan setiap hari pukul {$validated['time']} WIB ({$targetLabel})"
+            : 'dinonaktifkan';
+
+        return back()->with('success', "Jadwal auto salin berhasil {$statusLabel}.");
     }
 }
