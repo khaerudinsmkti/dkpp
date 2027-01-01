@@ -237,6 +237,37 @@
                         @endforeach
                     </tr>
                     <tr class="sub-row">
+                        <td colspan="2" class="text-left">Rata-rata Tahun {{ $year - 1 }}</td>
+                        @foreach($rows as $c)
+                            <td class="text-right">
+                                {{ !empty($c['prev_year_average']) ? number_format((float) $c['prev_year_average'], 0, ',', '.') : '-' }}
+                            </td>
+                        @endforeach
+                    </tr>
+                    <tr class="sub-row">
+                        <td colspan="2" class="text-left">% Naik/Turun vs {{ $year - 1 }}</td>
+                        @foreach($rows as $c)
+                            @php
+                                $yoy = $c['yoy_change_pct'] ?? null;
+                                $yoyStyle = '';
+                                if ($yoy !== null) {
+                                    if ($yoy > 0) {
+                                        $yoyStyle = 'background-color:#fee2e2;color:#991b1b;';
+                                    } elseif ($yoy < 0) {
+                                        $yoyStyle = 'background-color:#dcfce7;color:#15803d;';
+                                    }
+                                }
+                            @endphp
+                            <td class="text-right" style="{{ $yoyStyle }}">
+                                @if($yoy !== null)
+                                    {{ ($yoy > 0 ? '+' : '').number_format((float) $yoy, 2, ',', '.').'%' }}
+                                @else
+                                    -
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                    <tr class="sub-row">
                         <td colspan="2" class="text-left">Harga HET/HAP</td>
                         @foreach($rows as $c)
                             <td class="text-right">

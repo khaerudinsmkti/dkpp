@@ -1245,6 +1245,7 @@ class ConsumerPriceController extends Controller
         // Query monthly averages in a single aggregated SQL query
         $monthlyPricesRaw = ConsumerPrice::where('market_id', $marketId)
             ->whereYear('recorded_date', $year)
+            ->where('price', '>', 0)
             ->selectRaw("commodity_id, {$monthSql} as month_num, ROUND(AVG(price), 0) as avg_price, COUNT(*) as sample_count")
             ->groupBy('commodity_id', DB::raw($monthSql))
             ->get();
@@ -1252,6 +1253,26 @@ class ConsumerPriceController extends Controller
         $groupedMonthlyPrices = [];
         foreach ($monthlyPricesRaw as $record) {
             $groupedMonthlyPrices[(int) $record->commodity_id][(int) $record->month_num] = (float) $record->avg_price;
+        }
+
+        // Query previous year monthly averages to compute previous year average & YoY % change
+        $prevYear = $year - 1;
+        $prevYearMonthlyRaw = ConsumerPrice::where('market_id', $marketId)
+            ->whereYear('recorded_date', $prevYear)
+            ->where('price', '>', 0)
+            ->selectRaw("commodity_id, {$monthSql} as month_num, ROUND(AVG(price), 0) as avg_price")
+            ->groupBy('commodity_id', DB::raw($monthSql))
+            ->get();
+
+        $prevYearMonthlyGrouped = [];
+        foreach ($prevYearMonthlyRaw as $rec) {
+            $prevYearMonthlyGrouped[(int) $rec->commodity_id][] = (float) $rec->avg_price;
+        }
+        $prevYearAverages = [];
+        foreach ($prevYearMonthlyGrouped as $cid => $vals) {
+            if (! empty($vals)) {
+                $prevYearAverages[$cid] = round(array_sum($vals) / count($vals), 0);
+            }
         }
 
         $monthNames = [
@@ -1316,6 +1337,10 @@ class ConsumerPriceController extends Controller
             $yearlyAvg = ! empty($validPricesForYear)
                 ? round(array_sum($validPricesForYear) / count($validPricesForYear), 0)
                 : null;
+            $prevYearAvg = $prevYearAverages[$c->id] ?? null;
+            $yoyChangePct = ($yearlyAvg !== null && $prevYearAvg !== null && $prevYearAvg > 0)
+                ? round((($yearlyAvg - $prevYearAvg) / $prevYearAvg) * 100, 2)
+                : null;
 
             $commodityRows[] = [
                 'id' => $c->id,
@@ -1327,6 +1352,8 @@ class ConsumerPriceController extends Controller
                 'monthly_hets' => $monthlyHets,
                 'is_above_het' => $isAboveHet,
                 'yearly_average' => $yearlyAvg,
+                'prev_year_average' => $prevYearAvg,
+                'yoy_change_pct' => $yoyChangePct,
             ];
         }
 
@@ -1385,17 +1412,86 @@ class ConsumerPriceController extends Controller
     {
         $payload = $this->getMonthlyHistoryPricePayload($request);
         $marketName = $payload['market']?->name ?? 'Pasar Indramayu';
-
-        $xlsxContent = $excelService->generateMonthlyHistoricalXlsx(
-            marketName: $marketName,
-            year: $payload['year'],
-            commodities: $payload['commodities'],
-            commodityRows: $payload['commodity_rows'],
-            monthSummary: $payload['month_summary']
-        );
-
         $safeMarketName = preg_replace('/[^A-Za-z0-9_-]/', '_', $marketName);
-        $filename = 'Historis_Rata_Rata_Bulanan_'.$safeMarketName.'_'.$payload['year'].'.xlsx';
+        $viewMode = $request->query('view_mode') === 'by_month' ? 'by_month' : 'by_commodity';
+
+        if ($viewMode === 'by_month') {
+            $targetCvMap = [
+                'beraspremium' => 5,
+                'berasmedium' => 5,
+                'kedelaibijikeringimpor' => 10,
+                'bawangmerah' => 25,
+                'bawangputihbonggol' => 25,
+                'cabaimerahkeriting' => 50,
+                'cabairawitmerah' => 50,
+                'dagingsapimurni' => 10,
+                'dagingayamras' => 10,
+                'telurayamras' => 10,
+                'gulapasirlokal' => 10,
+                'gulakonsumsi' => 10,
+                'minyakgorengkemasan' => 10,
+                'minyakgorengcurah' => 10,
+                'jagungtkpeternak' => 10,
+                'cabaimerahbesar' => 50,
+                'minyakita' => 10,
+                'minyakkita' => 10,
+            ];
+
+            $rows = [];
+            foreach ($payload['commodity_rows'] as $row) {
+                $validVals = [];
+                for ($m = 1; $m <= 12; $m++) {
+                    $val = $row['monthly_prices'][$m] ?? null;
+                    if ($val !== null && is_numeric($val) && (float) $val > 0) {
+                        $validVals[] = (float) $val;
+                    }
+                }
+
+                $stdev = null;
+                $cv = null;
+                $minPrice = ! empty($validVals) ? min($validVals) : null;
+                $maxPrice = ! empty($validVals) ? max($validVals) : null;
+                $count = count($validVals);
+                if ($count === 1) {
+                    $stdev = 0.0;
+                    $cv = 0.0;
+                } elseif ($count > 1) {
+                    $mean = array_sum($validVals) / $count;
+                    $sumSq = 0.0;
+                    foreach ($validVals as $v) {
+                        $sumSq += ($v - $mean) ** 2;
+                    }
+                    $sd = sqrt($sumSq / ($count - 1));
+                    $stdev = round($sd);
+                    $cv = $mean > 0 ? round(($sd / $mean) * 100, 2) : 0.0;
+                }
+
+                $normName = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) ($row['name'] ?? '')));
+                $row['target_cv'] = $targetCvMap[$normName] ?? null;
+                $row['min_price'] = $minPrice;
+                $row['max_price'] = $maxPrice;
+                $row['stdev'] = $stdev;
+                $row['cv'] = $cv;
+                $rows[] = $row;
+            }
+
+            $xlsxContent = $excelService->generateMonthlyCalendarHistoricalXlsx(
+                marketName: $marketName,
+                year: (int) $payload['year'],
+                months: $payload['months'],
+                rows: $rows
+            );
+            $filename = 'Historis_Rata_Rata_Bulanan_Kalender_'.$safeMarketName.'_'.$payload['year'].'.xlsx';
+        } else {
+            $xlsxContent = $excelService->generateMonthlyHistoricalXlsx(
+                marketName: $marketName,
+                year: $payload['year'],
+                commodities: $payload['commodities'],
+                commodityRows: $payload['commodity_rows'],
+                monthSummary: $payload['month_summary']
+            );
+            $filename = 'Historis_Rata_Rata_Bulanan_'.$safeMarketName.'_'.$payload['year'].'.xlsx';
+        }
 
         return response($xlsxContent, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

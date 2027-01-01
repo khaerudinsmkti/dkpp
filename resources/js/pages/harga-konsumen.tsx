@@ -1011,6 +1011,8 @@ export default function HargaKonsumen({
         monthly_hets: Record<number, number | null>;
         is_above_het: Record<number, boolean>;
         yearly_average: number | null;
+        prev_year_average?: number | null;
+        yoy_change_pct?: number | null;
     }
 
     interface MonthInfo {
@@ -1447,6 +1449,7 @@ export default function HargaKonsumen({
         const params = new URLSearchParams({
             market_id: String(currentMarketId),
             year: String(monthlyHistYear),
+            view_mode: monthlyViewMode,
         });
         window.location.href = `${monthlyHistoryExcelEndpoint}?${params.toString()}`;
     };
@@ -5092,6 +5095,57 @@ export default function HargaKonsumen({
                                                                 {c.yearly_average ? formatCurrency(c.yearly_average) : '-'}
                                                             </td>
                                                         ))}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr className="border-b border-slate-200">
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-700">
+                                                            Rata-rata Tahun {monthlyHistYear - 1}
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => (
+                                                            <td
+                                                                key={c.id}
+                                                                className="px-3 py-2 text-right border-r border-slate-200 font-mono font-bold whitespace-nowrap bg-slate-50 text-slate-700"
+                                                            >
+                                                                {c.prev_year_average ? formatCurrency(c.prev_year_average) : '-'}
+                                                            </td>
+                                                        ))}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr className="border-b border-slate-200">
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-700">
+                                                            % Naik/Turun vs {monthlyHistYear - 1}
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => {
+                                                            const pct = c.yoy_change_pct;
+                                                            const hasPct = pct !== null && pct !== undefined;
+                                                            const pctClass = !hasPct
+                                                                ? 'bg-slate-50 text-slate-400'
+                                                                : pct > 0
+                                                                  ? 'bg-rose-50/80 text-rose-700'
+                                                                  : pct < 0
+                                                                    ? 'bg-emerald-50/80 text-emerald-700'
+                                                                    : 'bg-slate-50 text-slate-700';
+                                                            return (
+                                                                <td
+                                                                    key={c.id}
+                                                                    className={`px-3 py-2 text-right border-r border-slate-200 font-mono font-bold whitespace-nowrap ${pctClass}`}
+                                                                >
+                                                                    {hasPct
+                                                                        ? `${pct > 0 ? '+' : ''}${pct.toFixed(2).replace('.', ',')}%`
+                                                                        : '-'}
+                                                                </td>
+                                                            );
+                                                        })}
                                                         <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
                                                             -
                                                         </td>
