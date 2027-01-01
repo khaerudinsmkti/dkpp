@@ -8,6 +8,7 @@ use App\Models\Commodity;
 use App\Models\ConsumerPrice;
 use App\Models\Market;
 use App\Services\SimpleExcelService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -988,6 +989,192 @@ class ConsumerPriceController extends Controller
     }
 
     /**
+     * Stream / download daily or weekly historical consumer price report as A4 Landscape PDF (DomPDF).
+     */
+    public function historyPdf(Request $request): SymfonyResponse
+    {
+        $payload = $this->getHistoryPricePayload($request);
+        $marketName = $payload['market']?->name ?? 'Pasar Daerah Indramayu';
+        $safeMarketName = preg_replace('/[^A-Za-z0-9_-]/', '_', $marketName);
+        $viewMode = $request->query('view_mode') === 'weekly' ? 'weekly' : 'daily';
+
+        $monthNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $selectedMonth = (int) ($payload['selected_month'] ?? now()->month);
+        $selectedYear = (int) ($payload['selected_year'] ?? now()->year);
+        $monthLabel = $monthNames[$selectedMonth] ?? '';
+
+        $periodText = $viewMode === 'weekly'
+            ? "Bulan {$monthLabel} {$selectedYear} ({$payload['start_date']} s/d {$payload['end_date']})"
+            : "{$payload['start_date']} s/d {$payload['end_date']}";
+
+        $computeStdevCv = static function (array $vals): array {
+            $valid = [];
+            foreach ($vals as $v) {
+                if ($v !== null && is_numeric($v) && (float) $v > 0) {
+                    $valid[] = (float) $v;
+                }
+            }
+            $n = count($valid);
+            if ($n === 0) {
+                return ['stdev' => null, 'cv' => null];
+            }
+            if ($n === 1) {
+                return ['stdev' => 0.0, 'cv' => 0.0];
+            }
+            $mean = array_sum($valid) / $n;
+            $sumSq = 0.0;
+            foreach ($valid as $v) {
+                $sumSq += ($v - $mean) ** 2;
+            }
+            $sd = sqrt($sumSq / ($n - 1));
+
+            return [
+                'stdev' => round($sd),
+                'cv' => $mean > 0 ? round(($sd / $mean) * 100, 2) : 0.0,
+            ];
+        };
+
+        $formatPctCell = static function (?float $current, ?float $base): array {
+            if ($current === null || $base === null || $base <= 0) {
+                return ['text' => '-', 'style' => 'color:#94a3b8;'];
+            }
+            $pct = (($current - $base) / $base) * 100;
+            $sign = $pct > 0 ? '+' : '';
+            $text = $sign.number_format($pct, 1, ',', '.').'%';
+
+            if ($pct < 0) {
+                return ['text' => $text, 'style' => 'background-color:#dcfce7;color:#15803d;font-weight:bold;'];
+            }
+            if ($pct > 10) {
+                return ['text' => $text, 'style' => 'background-color:#fee2e2;color:#b91c1c;font-weight:bold;'];
+            }
+            if ($pct > 0) {
+                return ['text' => $text, 'style' => 'background-color:#fef9c3;color:#a16207;font-weight:bold;'];
+            }
+
+            return ['text' => '0,0%', 'style' => 'color:#0f172a;'];
+        };
+
+        $logoDataUri = null;
+        $logoPath = storage_path('app/public/indramayu_logo.png');
+        if (is_file($logoPath)) {
+            $logoDataUri = 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath));
+        }
+
+        // Weekly data preparation
+        $weeklyWeeks = $payload['weekly_data']['weeks'] ?? [];
+        $weeklyRows = [];
+        $weekSums = [];
+        $weekCounts = [];
+        $allMonthAvgs = [];
+
+        foreach (($payload['weekly_data']['commodity_rows'] ?? []) as $r) {
+            $weekVals = [];
+            foreach ($weeklyWeeks as $w) {
+                $wNum = $w['num'];
+                $avg = $r['weeks'][$wNum]['average'] ?? null;
+                $weekVals[] = $avg;
+                if ($avg !== null && is_numeric($avg) && (float) $avg > 0) {
+                    $weekSums[$wNum] = ($weekSums[$wNum] ?? 0.0) + (float) $avg;
+                    $weekCounts[$wNum] = ($weekCounts[$wNum] ?? 0) + 1;
+                }
+            }
+            if (! empty($r['month_average']) && (float) $r['month_average'] > 0) {
+                $allMonthAvgs[] = (float) $r['month_average'];
+            }
+            $stats = $computeStdevCv($weekVals);
+            $r['stdev'] = $stats['stdev'];
+            $r['cv'] = $stats['cv'];
+            $weeklyRows[] = $r;
+        }
+
+        $weeklySummaryAvgs = [];
+        foreach ($weeklyWeeks as $w) {
+            $wNum = $w['num'];
+            $weeklySummaryAvgs[$wNum] = ! empty($weekCounts[$wNum])
+                ? round($weekSums[$wNum] / $weekCounts[$wNum])
+                : null;
+        }
+        $weeklyOverallAvg = ! empty($allMonthAvgs)
+            ? round(array_sum($allMonthAvgs) / count($allMonthAvgs))
+            : null;
+
+        // Daily data preparation
+        $commodities = $payload['commodities']->map(fn ($c) => [
+            'id' => $c->id,
+            'name' => $c->name,
+            'unit' => $c->unit,
+        ])->values()->all();
+
+        $dailyRows = $payload['rows'] ?? [];
+        $commodityHets = $payload['commodity_hets'] ?? [];
+        $prevMonthAvgs = $payload['prev_month_averages'] ?? [];
+
+        $dailyPeriodAvgs = [];
+        $dailyStdevCv = [];
+        $pctHetCells = [];
+        $pctPrevMonthCells = [];
+
+        foreach ($commodities as $c) {
+            $cid = $c['id'];
+            $vals = [];
+            foreach ($dailyRows as $r) {
+                $p = $r['prices'][$cid] ?? null;
+                if ($p !== null && is_numeric($p) && (float) $p > 0) {
+                    $vals[] = (float) $p;
+                }
+            }
+            $avg = ! empty($vals) ? round(array_sum($vals) / count($vals)) : null;
+            $dailyPeriodAvgs[$cid] = $avg;
+            $dailyStdevCv[$cid] = $computeStdevCv($vals);
+
+            $hetVal = isset($commodityHets[$cid]) && (float) $commodityHets[$cid] > 0
+                ? (float) $commodityHets[$cid]
+                : (isset($dailyRows[0]['hets'][$cid]) && (float) $dailyRows[0]['hets'][$cid] > 0
+                    ? (float) $dailyRows[0]['hets'][$cid]
+                    : null);
+            $commodityHets[$cid] = $hetVal;
+
+            $prevVal = isset($prevMonthAvgs[$cid]) && (float) $prevMonthAvgs[$cid] > 0
+                ? (float) $prevMonthAvgs[$cid]
+                : null;
+
+            $pctHetCells[$cid] = $formatPctCell($avg, $hetVal);
+            $pctPrevMonthCells[$cid] = $formatPctCell($avg, $prevVal);
+        }
+
+        $pdf = Pdf::loadView('pdf.harga-konsumen-history-report', [
+            'logoDataUri' => $logoDataUri,
+            'marketName' => $marketName,
+            'viewMode' => $viewMode,
+            'periodText' => $periodText,
+            'printedAt' => now('Asia/Jakarta')->translatedFormat('d F Y H:i').' WIB',
+            'weeklyWeeks' => $weeklyWeeks,
+            'weeklyRows' => $weeklyRows,
+            'weeklySummaryAvgs' => $weeklySummaryAvgs,
+            'weeklyOverallAvg' => $weeklyOverallAvg,
+            'commodities' => $commodities,
+            'dailyRows' => $dailyRows,
+            'dailyPeriodAvgs' => $dailyPeriodAvgs,
+            'commodityHets' => $commodityHets,
+            'prevMonthAvgs' => $prevMonthAvgs,
+            'pctHetCells' => $pctHetCells,
+            'pctPrevMonthCells' => $pctPrevMonthCells,
+            'dailyStdevCv' => $dailyStdevCv,
+        ])->setPaper('a4', 'landscape');
+
+        $filename = $viewMode === 'weekly'
+            ? "Perkembangan_Harga_Mingguan_{$safeMarketName}_{$selectedYear}_Bln_{$selectedMonth}.pdf"
+            : "Perkembangan_Harga_Harian_{$safeMarketName}_{$payload['start_date']}_sd_{$payload['end_date']}.pdf";
+
+        return $pdf->stream($filename);
+    }
+
+    /**
      * Resolve monthly historical price data (Jan - Dec) for the specified market and year.
      *
      * @return array{
@@ -1215,5 +1402,687 @@ class ConsumerPriceController extends Controller
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    /**
+     * Stream / download monthly historical average price table as A4 Landscape PDF (DomPDF).
+     */
+    public function monthlyHistoryPdf(Request $request): SymfonyResponse
+    {
+        $payload = $this->getMonthlyHistoryPricePayload($request);
+        $marketName = $payload['market']?->name ?? 'Pasar Daerah Indramayu';
+        $year = (int) $payload['year'];
+        $search = mb_strtolower(trim((string) $request->query('search', '')));
+        $viewMode = $request->query('view_mode') === 'by_month' ? 'by_month' : 'by_commodity';
+
+        $targetCvMap = [
+            'beraspremium' => 5,
+            'berasmedium' => 5,
+            'kedelaibijikeringimpor' => 10,
+            'bawangmerah' => 25,
+            'bawangputihbonggol' => 25,
+            'cabaimerahkeriting' => 50,
+            'cabairawitmerah' => 50,
+            'dagingsapimurni' => 10,
+            'dagingayamras' => 10,
+            'telurayamras' => 10,
+            'gulapasirlokal' => 10,
+            'gulakonsumsi' => 10,
+            'minyakgorengkemasan' => 10,
+            'minyakgorengcurah' => 10,
+            'jagungtkpeternak' => 10,
+            'cabaimerahbesar' => 50,
+            'minyakita' => 10,
+            'minyakkita' => 10,
+        ];
+
+        $rows = [];
+        foreach ($payload['commodity_rows'] as $row) {
+            if ($viewMode === 'by_commodity' && $search !== '') {
+                $nameMatch = str_contains(mb_strtolower((string) ($row['name'] ?? '')), $search);
+                $catMatch = str_contains(mb_strtolower((string) ($row['category'] ?? '')), $search);
+                if (! $nameMatch && ! $catMatch) {
+                    continue;
+                }
+            }
+
+            $validVals = [];
+            for ($m = 1; $m <= 12; $m++) {
+                $val = $row['monthly_prices'][$m] ?? null;
+                if ($val !== null && is_numeric($val) && (float) $val > 0) {
+                    $validVals[] = (float) $val;
+                }
+            }
+
+            $stdev = null;
+            $cv = null;
+            $minPrice = ! empty($validVals) ? min($validVals) : null;
+            $maxPrice = ! empty($validVals) ? max($validVals) : null;
+            $count = count($validVals);
+            if ($count === 1) {
+                $stdev = 0.0;
+                $cv = 0.0;
+            } elseif ($count > 1) {
+                $mean = array_sum($validVals) / $count;
+                $sumSq = 0.0;
+                foreach ($validVals as $v) {
+                    $sumSq += ($v - $mean) ** 2;
+                }
+                $sd = sqrt($sumSq / ($count - 1));
+                $stdev = round($sd);
+                $cv = $mean > 0 ? round(($sd / $mean) * 100, 2) : 0.0;
+            }
+
+            $normName = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) ($row['name'] ?? '')));
+            $row['target_cv'] = $targetCvMap[$normName] ?? null;
+            $row['min_price'] = $minPrice;
+            $row['max_price'] = $maxPrice;
+            $row['stdev'] = $stdev;
+            $row['cv'] = $cv;
+            $rows[] = $row;
+        }
+
+        $logoDataUri = null;
+        $logoPath = storage_path('app/public/indramayu_logo.png');
+        if (is_file($logoPath)) {
+            $logoDataUri = 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath));
+        }
+
+        $pdf = Pdf::loadView('pdf.harga-konsumen-monthly-report', [
+            'logoDataUri' => $logoDataUri,
+            'marketName' => $marketName,
+            'year' => $year,
+            'viewMode' => $viewMode,
+            'months' => $payload['months'],
+            'monthShorts' => ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+            'rows' => $rows,
+            'monthSummary' => $payload['month_summary'],
+            'printedAt' => now('Asia/Jakarta')->translatedFormat('d F Y H:i').' WIB',
+        ])->setPaper('a4', 'landscape');
+
+        $safeMarketName = preg_replace('/[^A-Za-z0-9_-]/', '_', $marketName);
+        $suffix = $viewMode === 'by_month' ? '_Kalender' : '';
+        $filename = "Historis_Rata_Rata_Bulanan{$suffix}_{$safeMarketName}_{$year}.pdf";
+
+        return $pdf->stream($filename);
+    }
+
+    /**
+     * Stream / download 1-page A4 Portrait Infographic Brochure PDF ("INFO HARGA PANGAN")
+     * supporting daily (specific date), monthly (month + year), and yearly (year) modes.
+     */
+    public function brochurePdf(Request $request): SymfonyResponse
+    {
+        $markets = Market::where('is_active', true)->orderBy('order')->get();
+        $defaultMarketId = $markets->first()?->id ?? 1;
+        $requestedMarketId = (int) $request->query('market_id', $defaultMarketId);
+        $market = $markets->firstWhere('id', $requestedMarketId) ?? $markets->first();
+        $marketId = $market?->id ?? $defaultMarketId;
+        $marketName = $market?->name ?? 'Pasar Daerah Indramayu';
+
+        $mode = (string) $request->query('mode', 'daily');
+        if (! in_array($mode, ['daily', 'weekly', 'monthly', 'yearly'], true)) {
+            $mode = 'daily';
+        }
+
+        $latestDate = ConsumerPrice::where('market_id', $marketId)->max('recorded_date')
+            ?? ConsumerPrice::max('recorded_date')
+            ?? now()->format('Y-m-d');
+        $latestCarbon = Carbon::parse($latestDate);
+
+        $monthNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $monthShorts = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+
+        $commodities = Commodity::with(['hets'])
+            ->where('is_active', true)
+            ->orderBy('order')
+            ->limit(25)
+            ->get();
+
+        $currentValues = [];
+        $prevValues = [];
+        $trendSeries = [];
+        $comparisonLabel = '';
+
+        if ($mode === 'daily') {
+            $reqDate = $request->query('date');
+            if (! is_string($reqDate) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $reqDate)) {
+                $reqDate = $latestDate;
+            }
+            $hasOnReq = ConsumerPrice::where('market_id', $marketId)
+                ->where('recorded_date', $reqDate)
+                ->exists();
+            if ($hasOnReq) {
+                $effectiveDate = $reqDate;
+            } else {
+                $effectiveDate = ConsumerPrice::where('market_id', $marketId)
+                    ->where('recorded_date', '<=', $reqDate)
+                    ->max('recorded_date') ?? $latestDate;
+            }
+            $effCarbon = Carbon::parse($effectiveDate);
+            $refHetDate = $effectiveDate;
+
+            $periodRibbon = "Harga Harian di {$marketName}";
+            $periodLeft = $effCarbon->format('j').' '.($monthNames[(int) $effCarbon->format('n')] ?? '');
+            $periodRight = $effCarbon->format('Y');
+            $priceLabel = 'Harga Harian';
+            $fileSuffix = 'Harian_'.$effectiveDate;
+
+            // Current day prices
+            $dayRows = ConsumerPrice::where('market_id', $marketId)
+                ->where('recorded_date', $effectiveDate)
+                ->get();
+            foreach ($dayRows as $r) {
+                if ($r->price !== null && (float) $r->price > 0) {
+                    $currentValues[$r->commodity_id] = round((float) $r->price);
+                }
+            }
+
+            // Previous recorded date prices
+            $prevDate = ConsumerPrice::where('market_id', $marketId)
+                ->where('recorded_date', '<', $effectiveDate)
+                ->max('recorded_date');
+            if ($prevDate) {
+                $prevCarbonDaily = Carbon::parse($prevDate);
+                $comparisonLabel = 'vs Hari Kemarin ('.$prevCarbonDaily->format('j').' '.($monthNames[(int) $prevCarbonDaily->format('n')] ?? '').' '.$prevCarbonDaily->format('Y').')';
+                $prevRows = ConsumerPrice::where('market_id', $marketId)
+                    ->where('recorded_date', $prevDate)
+                    ->get();
+                foreach ($prevRows as $r) {
+                    if ($r->price !== null && (float) $r->price > 0) {
+                        $prevValues[$r->commodity_id] = round((float) $r->price);
+                    }
+                }
+            } else {
+                $comparisonLabel = 'vs Hari Kemarin';
+            }
+
+            // Last 14 recorded dates up to effectiveDate for sparkline
+            $recentDates = ConsumerPrice::where('market_id', $marketId)
+                ->where('recorded_date', '<=', $effectiveDate)
+                ->select('recorded_date')
+                ->distinct()
+                ->orderByDesc('recorded_date')
+                ->limit(14)
+                ->pluck('recorded_date')
+                ->reverse()
+                ->values()
+                ->all();
+
+            if (! empty($recentDates)) {
+                $histRows = ConsumerPrice::where('market_id', $marketId)
+                    ->whereIn('recorded_date', $recentDates)
+                    ->orderBy('recorded_date')
+                    ->get();
+                foreach ($histRows as $r) {
+                    if ($r->price !== null && (float) $r->price > 0) {
+                        $trendSeries[$r->commodity_id][] = (float) $r->price;
+                    }
+                }
+            }
+        } elseif ($mode === 'weekly') {
+            $year = (int) $request->query('year', (int) $latestCarbon->format('Y'));
+            $month = (int) $request->query('month', (int) $latestCarbon->format('n'));
+            if ($year < 2020 || $year > 2035) {
+                $year = (int) $latestCarbon->format('Y');
+            }
+            if ($month < 1 || $month > 12) {
+                $month = (int) $latestCarbon->format('n');
+            }
+
+            $daysInMonth = Carbon::createFromDate($year, $month, 1)->daysInMonth;
+            $maxWeek = $daysInMonth > 28 ? 5 : 4;
+            $week = (int) $request->query('week', 1);
+            if ($week < 1) {
+                $week = 1;
+            } elseif ($week > $maxWeek) {
+                $week = $maxWeek;
+            }
+
+            $startDay = ($week - 1) * 7 + 1;
+            $endDay = $week === 5 ? $daysInMonth : min($week * 7, $daysInMonth);
+
+            $weekStart = sprintf('%04d-%02d-%02d', $year, $month, $startDay);
+            $weekEnd = sprintf('%04d-%02d-%02d', $year, $month, $endDay);
+            $refHetDate = $weekEnd;
+
+            $mName = $monthNames[$month] ?? '';
+            $mShort = $monthShorts[$month] ?? '';
+            $periodRibbon = "Rata-rata Mingguan di {$marketName}";
+            $periodLeft = "Minggu {$week} ({$startDay}-{$endDay} {$mShort})";
+            $periodRight = (string) $year;
+            $priceLabel = 'Rata-rata Harga';
+            $fileSuffix = sprintf('Mingguan_%04d_%02d_Minggu%d', $year, $month, $week);
+
+            $weekRows = ConsumerPrice::where('market_id', $marketId)
+                ->whereBetween('recorded_date', [$weekStart, $weekEnd])
+                ->orderBy('recorded_date')
+                ->get();
+
+            $sumByComm = [];
+            $cntByComm = [];
+            foreach ($weekRows as $r) {
+                if ($r->price !== null && (float) $r->price > 0) {
+                    $val = (float) $r->price;
+                    $sumByComm[$r->commodity_id] = ($sumByComm[$r->commodity_id] ?? 0.0) + $val;
+                    $cntByComm[$r->commodity_id] = ($cntByComm[$r->commodity_id] ?? 0) + 1;
+                    $trendSeries[$r->commodity_id][] = $val;
+                }
+            }
+            foreach ($sumByComm as $cid => $sum) {
+                $currentValues[$cid] = round($sum / max(1, $cntByComm[$cid]));
+            }
+
+            // Previous week comparison:
+            // If Minggu 1 -> compare with last week of previous month
+            if ($week === 1) {
+                $prevMonthCarbon = Carbon::createFromDate($year, $month, 1)->subMonth();
+                $prevYearNum = (int) $prevMonthCarbon->format('Y');
+                $prevMonthNum = (int) $prevMonthCarbon->format('n');
+                $prevDaysInMonth = $prevMonthCarbon->daysInMonth;
+                $prevWeekNum = $prevDaysInMonth > 28 ? 5 : 4;
+                $prevStartDay = ($prevWeekNum - 1) * 7 + 1;
+                $prevEndDay = $prevDaysInMonth;
+
+                $prevStart = sprintf('%04d-%02d-%02d', $prevYearNum, $prevMonthNum, $prevStartDay);
+                $prevEnd = sprintf('%04d-%02d-%02d', $prevYearNum, $prevMonthNum, $prevEndDay);
+                $prevMName = $monthNames[$prevMonthNum] ?? '';
+                $comparisonLabel = "vs Minggu {$prevWeekNum} {$prevMName} {$prevYearNum}";
+            } else {
+                $prevWeekNum = $week - 1;
+                $prevStartDay = ($prevWeekNum - 1) * 7 + 1;
+                $prevEndDay = $prevWeekNum * 7;
+
+                $prevStart = sprintf('%04d-%02d-%02d', $year, $month, $prevStartDay);
+                $prevEnd = sprintf('%04d-%02d-%02d', $year, $month, $prevEndDay);
+                $comparisonLabel = "vs Minggu {$prevWeekNum} {$mName} {$year}";
+            }
+
+            $prevRows = ConsumerPrice::where('market_id', $marketId)
+                ->whereBetween('recorded_date', [$prevStart, $prevEnd])
+                ->where('price', '>', 0)
+                ->selectRaw('commodity_id, AVG(price) as avg_price')
+                ->groupBy('commodity_id')
+                ->get();
+            foreach ($prevRows as $r) {
+                $prevValues[$r->commodity_id] = round((float) $r->avg_price);
+            }
+        } elseif ($mode === 'monthly') {
+            $year = (int) $request->query('year', (int) $latestCarbon->format('Y'));
+            $month = (int) $request->query('month', (int) $latestCarbon->format('n'));
+            if ($year < 2020 || $year > 2035) {
+                $year = (int) $latestCarbon->format('Y');
+            }
+            if ($month < 1 || $month > 12) {
+                $month = (int) $latestCarbon->format('n');
+            }
+
+            $monthStart = sprintf('%04d-%02d-01', $year, $month);
+            $monthEnd = Carbon::createFromDate($year, $month, 1)->endOfMonth()->format('Y-m-d');
+            $refHetDate = $monthEnd;
+
+            $mName = $monthNames[$month] ?? '';
+            $periodRibbon = "Rata-rata Harga di {$marketName}";
+            $periodLeft = $mName;
+            $periodRight = (string) $year;
+            $priceLabel = 'Rata-rata Harga';
+            $fileSuffix = sprintf('Bulanan_%04d_%02d_%s', $year, $month, $monthShorts[$month] ?? '');
+
+            $monthRows = ConsumerPrice::where('market_id', $marketId)
+                ->whereBetween('recorded_date', [$monthStart, $monthEnd])
+                ->orderBy('recorded_date')
+                ->get();
+
+            $sumByComm = [];
+            $cntByComm = [];
+            foreach ($monthRows as $r) {
+                if ($r->price !== null && (float) $r->price > 0) {
+                    $val = (float) $r->price;
+                    $sumByComm[$r->commodity_id] = ($sumByComm[$r->commodity_id] ?? 0.0) + $val;
+                    $cntByComm[$r->commodity_id] = ($cntByComm[$r->commodity_id] ?? 0) + 1;
+                    $trendSeries[$r->commodity_id][] = $val;
+                }
+            }
+            foreach ($sumByComm as $cid => $sum) {
+                $currentValues[$cid] = round($sum / max(1, $cntByComm[$cid]));
+            }
+
+            // Previous month averages for arrow indicator
+            $prevCarbon = Carbon::createFromDate($year, $month, 1)->subMonth();
+            $prevMonthName = $monthNames[(int) $prevCarbon->format('n')] ?? '';
+            $comparisonLabel = "vs Bulan Lalu ({$prevMonthName} {$prevCarbon->format('Y')})";
+            $prevStart = $prevCarbon->copy()->startOfMonth()->format('Y-m-d');
+            $prevEnd = $prevCarbon->copy()->endOfMonth()->format('Y-m-d');
+            $prevRows = ConsumerPrice::where('market_id', $marketId)
+                ->whereBetween('recorded_date', [$prevStart, $prevEnd])
+                ->where('price', '>', 0)
+                ->selectRaw('commodity_id, AVG(price) as avg_price')
+                ->groupBy('commodity_id')
+                ->get();
+            foreach ($prevRows as $r) {
+                $prevValues[$r->commodity_id] = round((float) $r->avg_price);
+            }
+        } else {
+            // yearly
+            $year = (int) $request->query('year', (int) $latestCarbon->format('Y'));
+            if ($year < 2020 || $year > 2035) {
+                $year = (int) $latestCarbon->format('Y');
+            }
+
+            $yearStart = sprintf('%04d-01-01', $year);
+            $yearEnd = sprintf('%04d-12-31', $year);
+            $refHetDate = $yearEnd;
+
+            $periodRibbon = "Rata-rata Harga Tahunan di {$marketName}";
+            $periodLeft = 'Tahun';
+            $periodRight = (string) $year;
+            $priceLabel = 'Rata-rata Harga';
+            $fileSuffix = "Tahunan_{$year}";
+
+            $yearRows = ConsumerPrice::where('market_id', $marketId)
+                ->whereBetween('recorded_date', [$yearStart, $yearEnd])
+                ->where('price', '>', 0)
+                ->orderBy('recorded_date')
+                ->get();
+
+            $byCommMonth = [];
+            foreach ($yearRows as $r) {
+                $mNum = (int) Carbon::parse($r->recorded_date)->format('n');
+                $byCommMonth[$r->commodity_id][$mNum][] = (float) $r->price;
+            }
+            foreach ($byCommMonth as $cid => $monthsMap) {
+                $mAvgs = [];
+                for ($m = 1; $m <= 12; $m++) {
+                    if (! empty($monthsMap[$m])) {
+                        $mAvg = array_sum($monthsMap[$m]) / count($monthsMap[$m]);
+                        $mAvgs[] = $mAvg;
+                        $trendSeries[$cid][] = round($mAvg);
+                    }
+                }
+                if (! empty($mAvgs)) {
+                    $currentValues[$cid] = round(array_sum($mAvgs) / count($mAvgs));
+                }
+            }
+
+            // Previous year averages for arrow indicator
+            $prevYear = $year - 1;
+            $comparisonLabel = "vs Tahun Lalu ({$prevYear})";
+            $prevRows = ConsumerPrice::where('market_id', $marketId)
+                ->whereBetween('recorded_date', ["{$prevYear}-01-01", "{$prevYear}-12-31"])
+                ->where('price', '>', 0)
+                ->selectRaw('commodity_id, AVG(price) as avg_price')
+                ->groupBy('commodity_id')
+                ->get();
+            foreach ($prevRows as $r) {
+                $prevValues[$r->commodity_id] = round((float) $r->avg_price);
+            }
+        }
+
+        // Default fallback images map (matches frontend DEFAULT_COMMODITY_IMAGES)
+        $defaultImageMap = [
+            1 => 'commodities/hKdKadrI97IHeK1n4L8X31wEYTww23NqwRrVFKQt.png',
+            2 => 'commodities/fyXYHTyLXfLB3FhAbY7pp9lqpNRu5XQkYW8plzS6.png',
+            3 => 'commodities/joOvhuKhA00v8mlaEFWXiKPNE2UQvhdCxdbOGEKr.png',
+            4 => 'commodities/ZqZ3uICW5w6RIS4ChEl2kvRKABAT22iKp5R76C5O.png',
+            5 => 'commodities/eh7UlONntX7nCBCU7ustQtXAN8OiEsEs4R9R6xJ8.png',
+            6 => 'commodities/wu2n8VSdrbNoBRFLyFDi5AUYKG66gOFyA35XoDFT.png',
+            7 => 'commodities/pc142xa3e9nxs6rABpaxoTbnzBzfYjXMthfB1QKi.png',
+            8 => 'commodities/4CX9z6FQ8zmA67QsIAM78v9ASQqLhOZE0ifCn1z1.png',
+            9 => 'commodities/zAIoHA80YBephRFY6G4dj2VKO1Cxl7VS92OC8Q0x.png',
+            10 => 'commodities/QkbWiZbX0nVAxzthjZrE0TAY36Es0xqN212MQNJj.png',
+            11 => 'commodities/3OOshqbUc5myBwLQGOkN2KzygPHYXISA1NTJDep2.png',
+            12 => 'commodities/nnT6yfaXaCA4kD8cwa6d6DlRbBdzyvw7c0VXLgXh.png',
+            13 => 'commodities/9fAnVftG5KUTodIur1Rh0zB6v3j74y8fnsdHeQJp.png',
+            14 => 'commodities/zdkSinG23HxKG0DsgljwSB3vwKM3Hk7YV2aw1gLa.png',
+            15 => 'commodities/4vxUaBOHmzBQyHByhZ7D21vQ89BguzkhHF0QcAYz.png',
+            16 => 'commodities/TagggXN8oxImnz6XotC0W3WqpCpf78ErZmdtAaWv.png',
+            17 => 'commodities/qhTqbU8YxpSEiBL7DParkSgB6ndrqAEJM2ZlA3wJ.png',
+            18 => 'commodities/1GvQzzo05K4QklViHlmqHGirPvrfz3qI9PdP2uwF.png',
+            19 => 'commodities/zFiEcm0bw48HLTMmajKrrc4AGHjEJlkNi5pQ2rQ5.png',
+            20 => 'commodities/kjqeyogAgRupExoFsm2p4DjDM12dXUJV1RFab53A.png',
+            21 => 'commodities/E1KdgmB01XGOdlkUykKzoCtrTIljMcbGrDPmNGFY.png',
+            22 => 'commodities/HWcQRUGLDXniB8y5Hwnt5WRvLXCNwyb7OMfnyYnc.png',
+            23 => 'commodities/Sl65xf0kXGNBkEZ58N0cCZHVdDhmTCzDvBzvhEBL.png',
+            24 => 'commodities/CgV9uTmFUxyGoBiftLAnVrGrZ7ZlZJFcUsfZU7Iy.png',
+            25 => 'commodities/toBEb01LaD6AQvlzpDlfirLVYZAegVRZjFHR3GYq.png',
+        ];
+
+        $toDataUri = static function (?string $relativePath): ?string {
+            if (! $relativePath) {
+                return null;
+            }
+            $clean = ltrim(str_replace(['/storage/', 'storage/'], '', $relativePath), '/');
+            $full = storage_path('app/public/'.$clean);
+            if (! is_file($full)) {
+                return null;
+            }
+            $ext = strtolower(pathinfo($full, PATHINFO_EXTENSION));
+            $mime = match ($ext) {
+                'jpg', 'jpeg' => 'image/jpeg',
+                'webp' => 'image/webp',
+                'gif' => 'image/gif',
+                default => 'image/png',
+            };
+
+            return "data:{$mime};base64,".base64_encode((string) file_get_contents($full));
+        };
+
+        $cards = [];
+        $aboveHetList = [];
+        $belowHetList = [];
+        $priceUpList = [];
+        $priceFlatList = [];
+        $priceDownList = [];
+
+        foreach ($commodities as $c) {
+            $price = $currentValues[$c->id] ?? null;
+            $prevPrice = $prevValues[$c->id] ?? null;
+            $hetObj = $c->hetAt($refHetDate);
+            $het = $hetObj && (float) $hetObj->price > 0 ? round((float) $hetObj->price) : null;
+
+            // Determine pill status & diff against HET/HAP
+            $hetDiffNominal = null;
+            $hetDiffPct = null;
+            if ($het === null) {
+                $status = 'no_het';
+            } elseif ($price === null || $price <= 0) {
+                $status = 'no_het';
+            } else {
+                $hetDiffNominal = $price - $het;
+                $hetDiffPct = round((($price - $het) / $het) * 100, 1);
+                if ($price > $het) {
+                    $status = $hetDiffPct > 10 ? 'danger' : 'warning';
+                    $aboveHetList[] = $c->name.' (+'.number_format($hetDiffPct, 1, ',', '.').'%)';
+                } else {
+                    $status = 'normal';
+                    $belowHetList[] = $c->name;
+                }
+            }
+
+            // Trend direction arrow vs previous period
+            $trendDir = 'flat';
+            if ($price !== null && $price > 0 && $prevPrice !== null && $prevPrice > 0) {
+                $delta = $price - $prevPrice;
+                if ($delta > 0) {
+                    $trendDir = 'up';
+                    $priceUpList[] = $c->name.' (+Rp '.number_format($delta, 0, ',', '.').')';
+                } elseif ($delta < 0) {
+                    $trendDir = 'down';
+                    $priceDownList[] = $c->name.' (-Rp '.number_format(abs($delta), 0, ',', '.').')';
+                } else {
+                    $trendDir = 'flat';
+                    $priceFlatList[] = $c->name;
+                }
+            }
+
+            // HET vs HAP label (HET for Beras & Minyakita, HAP for others)
+            $lowerName = mb_strtolower($c->name);
+            $hetLabelType = (str_contains($lowerName, 'beras') || str_contains($lowerName, 'minyakita')) ? 'HET' : 'HAP';
+
+            $rawImg = $c->image ?: ($defaultImageMap[$c->id] ?? null);
+            $imgDataUri = $toDataUri($rawImg);
+
+            $sparklinePoints = $trendSeries[$c->id] ?? ($price ? [$price] : []);
+            $strokeColor = match ($status) {
+                'danger' => '#dc2626',
+                'warning' => '#d97706',
+                'normal' => '#15803d',
+                default => '#0f766e',
+            };
+            $sparklineUri = $this->buildBrochureSparklineSvg($sparklinePoints, $strokeColor);
+
+            $cards[] = [
+                'id' => $c->id,
+                'name' => $c->name,
+                'unit' => $c->unit ?: 'Kg',
+                'price' => $price,
+                'het' => $het,
+                'het_label_type' => $hetLabelType,
+                'het_diff_nominal' => $hetDiffNominal,
+                'het_diff_pct' => $hetDiffPct,
+                'status' => $status,
+                'trend_dir' => $trendDir,
+                'image_uri' => $imgDataUri,
+                'sparkline_uri' => $sparklineUri,
+            ];
+        }
+
+        // Pad to multiple of 5 for clean 5-column table grid
+        while (count($cards) % 5 !== 0) {
+            $cards[] = null;
+        }
+        $cardRows = array_chunk($cards, 5);
+
+        $indramayuLogoUri = $toDataUri('indramayu_logo.png');
+        $bapanasLogoUri = $toDataUri('bapanas_logo.png');
+
+        $pdf = Pdf::loadView('pdf.harga-konsumen-brochure', [
+            'mode' => $mode,
+            'marketName' => $marketName,
+            'periodRibbon' => $periodRibbon,
+            'periodLeft' => $periodLeft,
+            'periodRight' => $periodRight,
+            'priceLabel' => $priceLabel,
+            'comparisonLabel' => $comparisonLabel,
+            'aboveHetList' => $aboveHetList,
+            'belowHetList' => $belowHetList,
+            'priceUpList' => $priceUpList,
+            'priceFlatList' => $priceFlatList,
+            'priceDownList' => $priceDownList,
+            'cardRows' => $cardRows,
+            'indramayuLogoUri' => $indramayuLogoUri,
+            'bapanasLogoUri' => $bapanasLogoUri,
+            'printedAt' => now('Asia/Jakarta')->translatedFormat('d F Y H:i').' WIB',
+        ])->setPaper('a4', 'portrait');
+
+        $safeMarketName = preg_replace('/[^A-Za-z0-9_-]/', '_', $marketName);
+        $filename = "Brosur_Harga_Pangan_{$fileSuffix}_{$safeMarketName}.pdf";
+
+        return $pdf->stream($filename);
+    }
+
+    /**
+     * Build a compact SVG mini-sparkline data URI (DomPDF-safe via base64 <img>)
+     * with matched aspect ratio so Y-axis tick labels stay razor-sharp.
+     */
+    private function buildBrochureSparklineSvg(array $points, string $strokeColor = '#15803d'): string
+    {
+        $w = 136;
+        $h = 30;
+        $plotLeft = 34;
+        $plotRight = 132;
+        $plotTop = 4;
+        $plotBottom = 26;
+        $plotW = $plotRight - $plotLeft;
+        $plotH = $plotBottom - $plotTop;
+
+        $valid = [];
+        foreach ($points as $p) {
+            if (is_numeric($p) && (float) $p > 0) {
+                $valid[] = (float) $p;
+            }
+        }
+
+        if (empty($valid)) {
+            $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'.$w.'" height="'.$h.'" viewBox="0 0 '.$w.' '.$h.'">'
+                .'<line x1="'.$plotLeft.'" y1="8" x2="'.$plotRight.'" y2="8" stroke="#e2e8f0" stroke-width="0.6"/>'
+                .'<line x1="'.$plotLeft.'" y1="15" x2="'.$plotRight.'" y2="15" stroke="#e2e8f0" stroke-width="0.6"/>'
+                .'<line x1="'.$plotLeft.'" y1="22" x2="'.$plotRight.'" y2="22" stroke="#e2e8f0" stroke-width="0.6"/>'
+                .'<text x="83" y="17.5" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="6.2" fill="#94a3b8">Belum ada data</text>'
+                .'</svg>';
+
+            return 'data:image/svg+xml;base64,'.base64_encode($svg);
+        }
+
+        $minVal = min($valid);
+        $maxVal = max($valid);
+        if ($maxVal - $minVal < 100) {
+            $pad = max(500, round($maxVal * 0.08, -2));
+            $yMin = max(0, $minVal - $pad);
+            $yMax = $maxVal + $pad;
+        } else {
+            $span = $maxVal - $minVal;
+            $yMin = max(0, floor(($minVal - $span * 0.15) / 500) * 500);
+            $yMax = ceil(($maxVal + $span * 0.15) / 500) * 500;
+        }
+        if ($yMax <= $yMin) {
+            $yMax = $yMin + 1000;
+        }
+
+        // 3 clean horizontal ticks (top, mid, bottom) — crisp & uncluttered
+        $gridSvg = '';
+        $ticks = 2;
+        for ($i = 0; $i <= $ticks; $i++) {
+            $ratio = $i / $ticks;
+            $yPos = round($plotTop + $ratio * $plotH, 1);
+            $valTick = $yMax - $ratio * ($yMax - $yMin);
+            $label = number_format(round($valTick / 100) * 100, 0, ',', '.');
+            $gridSvg .= '<line x1="'.$plotLeft.'" y1="'.$yPos.'" x2="'.$plotRight.'" y2="'.$yPos.'" stroke="#e2e8f0" stroke-width="0.55" stroke-dasharray="2,1.5"/>';
+            $gridSvg .= '<text x="'.($plotLeft - 3).'" y="'.($yPos + 2).'" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="5.6" fill="#64748b">'.$label.'</text>';
+        }
+
+        // Plot polyline
+        $n = count($valid);
+        $coords = [];
+        for ($i = 0; $i < $n; $i++) {
+            $x = $n === 1
+                ? $plotLeft + $plotW / 2
+                : $plotLeft + ($i / ($n - 1)) * $plotW;
+            $norm = ($valid[$i] - $yMin) / ($yMax - $yMin);
+            $y = $plotBottom - $norm * $plotH;
+            $coords[] = [round($x, 1), round($y, 1)];
+        }
+
+        $polyPoints = implode(' ', array_map(fn ($c) => $c[0].','.$c[1], $coords));
+        $last = $coords[$n - 1];
+
+        $areaSvg = '';
+        if ($n >= 2) {
+            $first = $coords[0];
+            $areaPoints = $first[0].','.$plotBottom.' '.$polyPoints.' '.$last[0].','.$plotBottom;
+            $areaSvg = '<polygon points="'.$areaPoints.'" fill="'.$strokeColor.'" fill-opacity="0.13"/>';
+            $lineSvg = '<polyline points="'.$polyPoints.'" fill="none" stroke="'.$strokeColor.'" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>';
+        } else {
+            $lineSvg = '<line x1="'.$plotLeft.'" y1="'.$last[1].'" x2="'.$plotRight.'" y2="'.$last[1].'" stroke="'.$strokeColor.'" stroke-width="1.5"/>';
+        }
+
+        $dotSvg = '<circle cx="'.$last[0].'" cy="'.$last[1].'" r="2" fill="#ffffff" stroke="'.$strokeColor.'" stroke-width="1.2"/>';
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'.$w.'" height="'.$h.'" viewBox="0 0 '.$w.' '.$h.'">'
+            .$gridSvg
+            .$areaSvg
+            .$lineSvg
+            .$dotSvg
+            .'</svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 }

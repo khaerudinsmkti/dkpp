@@ -15,6 +15,7 @@ import {
     ChevronRight,
     Clock,
     Download,
+    ExternalLink,
     FileSpreadsheet,
     FileText,
     Filter,
@@ -41,6 +42,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PortalFooter from '@/components/portal-footer';
 import PortalNavbar from '@/components/portal-navbar';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Area,
     AreaChart,
@@ -755,6 +763,7 @@ export default function HargaKonsumen({
 
     // Chart states & tabulasi
     const [chartTab, setChartTab] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+    const [chartVisualType, setChartVisualType] = useState<'bar' | 'line'>('bar');
     const [chartCommodityId, setChartCommodityId] = useState<number>(1);
     const [chartLoading, setChartLoading] = useState(false);
     const [chartPoints, setChartPoints] = useState<any[]>([]);
@@ -1028,6 +1037,174 @@ export default function HargaKonsumen({
     const [monthlyError, setMonthlyError] = useState<string | null>(null);
     const [monthlyViewMode, setMonthlyViewMode] = useState<'by_commodity' | 'by_month'>('by_commodity');
     const [monthlySearchQuery, setMonthlySearchQuery] = useState<string>('');
+    const [monthlyPdfPreviewOpen, setMonthlyPdfPreviewOpen] = useState<boolean>(false);
+    const [historyPdfPreviewOpen, setHistoryPdfPreviewOpen] = useState<boolean>(false);
+
+    const historyPdfUrl = useMemo(() => {
+        const params = new URLSearchParams({
+            market_id: String(currentMarketId),
+            start_date: historyStartDate,
+            end_date: historyEndDate,
+        });
+        if (historyViewMode === 'weekly') {
+            params.set('view_mode', 'weekly');
+            params.set('month', String(historySelectedMonth));
+            params.set('year', String(historySelectedYear));
+        } else if (historyPreset === 'month') {
+            params.set('month', String(historySelectedMonth));
+            params.set('year', String(historySelectedYear));
+        }
+        return `/api/public-history-pdf?${params.toString()}`;
+    }, [
+        currentMarketId,
+        historyStartDate,
+        historyEndDate,
+        historyViewMode,
+        historyPreset,
+        historySelectedMonth,
+        historySelectedYear,
+    ]);
+
+    const monthlyPdfUrl = useMemo(() => {
+        const params = new URLSearchParams({
+            market_id: String(currentMarketId),
+            year: String(monthlyHistYear),
+            view_mode: monthlyViewMode,
+        });
+        if (monthlyViewMode === 'by_commodity' && monthlySearchQuery.trim()) {
+            params.set('search', monthlySearchQuery.trim());
+        }
+        return `/api/public-monthly-history-pdf?${params.toString()}`;
+    }, [currentMarketId, monthlyHistYear, monthlyViewMode, monthlySearchQuery]);
+
+    // Brochure PDF state (Harian / Mingguan / Bulanan / Tahunan)
+    const [brochureModalOpen, setBrochureModalOpen] = useState(false);
+    const [brochureLoading, setBrochureLoading] = useState(false);
+    const [brochureMode, setBrochureMode] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('daily');
+    const [brochureDate, setBrochureDate] = useState<string>(
+        selectedDate || latestDate || new Date().toISOString().split('T')[0],
+    );
+    const [brochureMonth, setBrochureMonth] = useState<number>(() => {
+        const d = selectedDate || latestDate;
+        return d ? Number(d.split('-')[1]) || new Date().getMonth() + 1 : new Date().getMonth() + 1;
+    });
+    const [brochureYear, setBrochureYear] = useState<number>(() => {
+        const d = selectedDate || latestDate;
+        return d ? Number(d.split('-')[0]) || new Date().getFullYear() : new Date().getFullYear();
+    });
+    const [brochureWeek, setBrochureWeek] = useState<number>(() => {
+        const d = selectedDate || latestDate;
+        const day = d ? Number(d.split('-')[2]) || 1 : new Date().getDate();
+        return Math.min(5, Math.ceil(day / 7));
+    });
+    const [brochureMarketId, setBrochureMarketId] = useState<number>(currentMarketId);
+
+    const brochureAvailableWeeks = useMemo(() => {
+        const daysInMonth = new Date(brochureYear, brochureMonth, 0).getDate();
+        const weeks = [
+            { num: 1, label: 'Minggu 1 (Tgl 1–7)' },
+            { num: 2, label: 'Minggu 2 (Tgl 8–14)' },
+            { num: 3, label: 'Minggu 3 (Tgl 15–21)' },
+            { num: 4, label: 'Minggu 4 (Tgl 22–28)' },
+        ];
+        if (daysInMonth > 28) {
+            weeks.push({ num: 5, label: `Minggu 5 (Tgl 29–${daysInMonth})` });
+        }
+        return weeks;
+    }, [brochureYear, brochureMonth]);
+
+    useEffect(() => {
+        if (brochureWeek > brochureAvailableWeeks.length) {
+            setBrochureWeek(brochureAvailableWeeks.length);
+        }
+    }, [brochureAvailableWeeks.length, brochureWeek]);
+
+    const openBrochureModal = () => {
+        setBrochureMarketId(currentMarketId);
+        if (currentDate) {
+            setBrochureDate(currentDate);
+        }
+        setBrochureModalOpen(true);
+    };
+
+    const brochurePdfUrl = useMemo(() => {
+        const params = new URLSearchParams({
+            market_id: String(brochureMarketId),
+            mode: brochureMode,
+        });
+        if (brochureMode === 'daily') {
+            params.set('date', brochureDate);
+        } else if (brochureMode === 'weekly') {
+            params.set('month', String(brochureMonth));
+            params.set('year', String(brochureYear));
+            params.set('week', String(brochureWeek));
+        } else if (brochureMode === 'monthly') {
+            params.set('month', String(brochureMonth));
+            params.set('year', String(brochureYear));
+        } else {
+            params.set('year', String(brochureYear));
+        }
+        return `/api/public-brochure-pdf?${params.toString()}`;
+    }, [brochureMarketId, brochureMode, brochureDate, brochureMonth, brochureYear, brochureWeek]);
+
+    useEffect(() => {
+        if (brochureModalOpen) {
+            setBrochureLoading(true);
+        }
+    }, [brochureModalOpen, brochurePdfUrl]);
+
+    const brochureDownloadFilename = useMemo(() => {
+        if (brochureMode === 'daily') {
+            return `Brosur_Harga_Pangan_Harian_${brochureDate}.pdf`;
+        }
+        if (brochureMode === 'weekly') {
+            return `Brosur_Harga_Pangan_Mingguan_${brochureYear}_${String(brochureMonth).padStart(2, '0')}_Minggu${brochureWeek}.pdf`;
+        }
+        if (brochureMode === 'monthly') {
+            return `Brosur_Harga_Pangan_Bulanan_${brochureYear}_${String(brochureMonth).padStart(2, '0')}.pdf`;
+        }
+        return `Brosur_Harga_Pangan_Tahunan_${brochureYear}.pdf`;
+    }, [brochureMode, brochureDate, brochureMonth, brochureYear, brochureWeek]);
+
+    const brochureYearsList = useMemo(() => {
+        const set = new Set<number>([
+            ...monthlyAvailableYears,
+            ...historyAvailableYears,
+            new Date().getFullYear(),
+            brochureYear,
+        ]);
+        return Array.from(set).sort((a, b) => b - a);
+    }, [monthlyAvailableYears, historyAvailableYears, brochureYear]);
+
+    const BROCHURE_MONTH_NAMES = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+
+    const getBapanasTargetCv = (name: string): number | null => {
+        const norm = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const map: Record<string, number> = {
+            beraspremium: 5,
+            berasmedium: 5,
+            kedelaibijikeringimpor: 10,
+            bawangmerah: 25,
+            bawangputihbonggol: 25,
+            cabaimerahkeriting: 50,
+            cabairawitmerah: 50,
+            dagingsapimurni: 10,
+            dagingayamras: 10,
+            telurayamras: 10,
+            gulapasirlokal: 10,
+            gulakonsumsi: 10,
+            minyakgorengkemasan: 10,
+            minyakgorengcurah: 10,
+            jagungtkpeternak: 10,
+            cabaimerahbesar: 50,
+            minyakita: 10,
+            minyakkita: 10,
+        };
+        return map[norm] ?? null;
+    };
 
     const fetchMonthlyHistoryData = async (targetYear?: number) => {
         setMonthlyLoading(true);
@@ -1373,622 +1550,11 @@ export default function HargaKonsumen({
     };
 
     const handleDownloadHistoryPdf = () => {
-        const marketObj = markets.find((m) => m.id === currentMarketId);
-        const marketTitle = marketObj?.name || selectedMarketName || 'Pasar Daerah Indramayu';
-        const monthLabel = MONTH_OPTIONS.find((m) => m.value === historySelectedMonth)?.label;
-
-        // Cetak format mingguan jika mode mingguan aktif
-        if (historyViewMode === 'weekly' && weeklyData) {
-            const printWindow = window.open('', '_blank');
-            if (!printWindow) {
-                alert('Mohon izinkan pop-up browser untuk mencetak / mendownload PDF.');
-                return;
-            }
-
-            const weeks = weeklyData.weeks || [];
-            const rows = weeklyData.commodity_rows || [];
-
-            let tableHeaders = '<th>No</th><th style="text-align:left">Komoditas</th><th>Satuan</th><th>HET / HAP</th>';
-            weeks.forEach((w) => {
-                tableHeaders += `<th>${w.label}<br/><span style="font-weight:normal;font-size:6.5pt">(${w.range_label})</span></th>`;
-            });
-            tableHeaders += '<th>Rata-rata</th><th>STDEV</th><th>CV (%)</th>';
-
-            let tableRowsHtml = '';
-            const weekSums: Record<number, number> = {};
-            const weekCounts: Record<number, number> = {};
-            const weekAboveCounts: Record<number, number> = {};
-            const allMonthAverages: number[] = [];
-
-            rows.forEach((r, idx) => {
-                let cells = `<td style="text-align:center;font-weight:bold">${idx + 1}</td>`;
-                cells += `<td style="text-align:left;font-weight:bold">${r.name}</td>`;
-                cells += `<td style="text-align:center">${r.unit}</td>`;
-                cells += `<td style="text-align:right">${r.het ? formatCurrency(r.het) : '-'}</td>`;
-
-                const rowWeekVals: Array<number | null | undefined> = [];
-                weeks.forEach((w) => {
-                    const wInfo = r.weeks[w.num];
-                    const avg = wInfo?.average;
-                    rowWeekVals.push(avg);
-                    const status = wInfo?.status || 'normal';
-
-                    let style = 'text-align:right;font-family:monospace;';
-                    if (status === 'danger') {
-                        style += 'background-color:#fee2e2;color:#991b1b;font-weight:bold;';
-                        weekAboveCounts[w.num] = (weekAboveCounts[w.num] || 0) + 1;
-                    } else if (status === 'warning') {
-                        style += 'background-color:#fef08a;color:#854d0e;font-weight:bold;';
-                        weekAboveCounts[w.num] = (weekAboveCounts[w.num] || 0) + 1;
-                    }
-
-                    if (avg !== null && avg !== undefined && Number(avg) > 0) {
-                        const diffText = wInfo?.diff_pct ? `<br/><span style="font-size:6pt">(+${wInfo.diff_pct}%)</span>` : '';
-                        cells += `<td style="${style}">${formatCurrency(Number(avg))}${diffText}</td>`;
-                        weekSums[w.num] = (weekSums[w.num] || 0) + Number(avg);
-                        weekCounts[w.num] = (weekCounts[w.num] || 0) + 1;
-                    } else {
-                        cells += `<td style="text-align:center;color:#94a3b8">-</td>`;
-                    }
-                });
-
-                let mStyle = 'text-align:right;font-family:monospace;font-weight:bold;background-color:#f8fafc;';
-                if (r.month_status === 'danger') {
-                    mStyle = 'text-align:right;font-family:monospace;font-weight:bold;background-color:#fee2e2;color:#991b1b;';
-                } else if (r.month_status === 'warning') {
-                    mStyle = 'text-align:right;font-family:monospace;font-weight:bold;background-color:#fef08a;color:#854d0e;';
-                }
-
-                if (r.month_average !== null && r.month_average !== undefined && Number(r.month_average) > 0) {
-                    const diffText = r.month_diff_pct ? `<br/><span style="font-size:6pt">(+${r.month_diff_pct}%)</span>` : '';
-                    cells += `<td style="${mStyle}">${formatCurrency(Number(r.month_average))}${diffText}</td>`;
-                    allMonthAverages.push(Number(r.month_average));
-                } else {
-                    cells += `<td style="text-align:center;color:#94a3b8">-</td>`;
-                }
-
-                const wStats = calculateStdevAndCv(rowWeekVals);
-                cells += `<td style="text-align:right;font-family:monospace;font-weight:bold;background-color:#f8fafc;">${wStats.stdev !== null ? formatCurrency(wStats.stdev) : '-'}</td>`;
-                cells += `<td style="text-align:right;font-family:monospace;font-weight:bold;background-color:#f8fafc;">${wStats.cv !== null ? `${wStats.cv.toFixed(2)}%` : '-'}</td>`;
-
-                tableRowsHtml += `<tr>${cells}</tr>`;
-            });
-
-            let avgRowHtml = '<td colspan="4" style="text-align:center;font-weight:bold;background-color:#f1f5f9;">Rata-rata Keseluruhan</td>';
-            weeks.forEach((w) => {
-                const count = weekCounts[w.num] || 0;
-                const sum = weekSums[w.num] || 0;
-                const avg = count > 0 ? Math.round(sum / count) : null;
-                avgRowHtml += `<td style="text-align:right;font-weight:bold;font-family:monospace;background-color:#f8fafc;">${avg !== null ? formatCurrency(avg) : '-'}</td>`;
-            });
-            const ovrAvg = allMonthAverages.length > 0 ? Math.round(allMonthAverages.reduce((a, b) => a + b, 0) / allMonthAverages.length) : null;
-            avgRowHtml += `<td style="text-align:right;font-weight:bold;font-family:monospace;background-color:#f8fafc;">${ovrAvg !== null ? formatCurrency(ovrAvg) : '-'}</td>`;
-            avgRowHtml += '<td style="text-align:center;background-color:#f8fafc;">-</td><td style="text-align:center;background-color:#f8fafc;">-</td>';
-
-            let hetRowHtml = '<td colspan="4" style="text-align:center;font-weight:bold;background-color:#f8fafc;">Komoditas di Atas HET</td>';
-            weeks.forEach((w) => {
-                const cnt = weekAboveCounts[w.num] || 0;
-                const style = cnt > 0 ? 'background-color:#fee2e2;color:#991b1b;font-weight:bold;' : 'color:#64748b;';
-                hetRowHtml += `<td style="text-align:center;${style}">${cnt} Komoditas</td>`;
-            });
-            hetRowHtml += '<td style="text-align:center;color:#64748b">-</td><td style="text-align:center;color:#64748b">-</td><td style="text-align:center;color:#64748b">-</td>';
-
-            const html = `
-            <!DOCTYPE html>
-            <html lang="id">
-            <head>
-                <meta charset="UTF-8"/>
-                <title>Laporan Historis Harga Mingguan - ${marketTitle}</title>
-                <style>
-                    @page { size: landscape; margin: 10mm; }
-                    body { font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 8pt; color: #1e293b; margin: 0; padding: 12px; }
-                    .no-print { margin-bottom: 15px; display: flex; gap: 8px; align-items: center; }
-                    .btn { background: #006565; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; font-size: 8pt; cursor: pointer; }
-                    .btn-close { background: #64748b; }
-                    .header { text-align: center; border-bottom: 2px solid #006565; padding-bottom: 8px; margin-bottom: 12px; }
-                    .header h1 { margin: 0; font-size: 13pt; color: #006565; }
-                    .header h2 { margin: 2px 0 0 0; font-size: 10pt; color: #334155; }
-                    .header p { margin: 3px 0 0 0; font-size: 8pt; color: #475569; }
-                    table { width: 100%; border-collapse: collapse; }
-                    th, td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 7.5pt; }
-                    th { background-color: #006565; color: white; font-weight: bold; text-align: center; vertical-align: middle; }
-                    tbody tr:nth-child(even) { background-color: #f8fafc; }
-                    .legend { margin-top: 10px; font-size: 7.5pt; display: flex; gap: 12px; align-items: center; color: #475569; }
-                    .legend-box { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
-                    @media print { .no-print { display: none !important; } body { padding: 0; } }
-                </style>
-            </head>
-            <body>
-                <div class="no-print">
-                    <button class="btn" onclick="window.print()">🖨️ Cetak / Simpan sebagai PDF</button>
-                    <button class="btn btn-close" onclick="window.close()">Tutup</button>
-                    <span style="font-size: 8pt; color: #475569">Tips: Pada menu print browser, pilih <strong>Save as PDF</strong> dan orientasi <strong>Landscape</strong>.</span>
-                </div>
-                <div class="header">
-                    <h1>Pemerintah Kabupaten Indramayu</h1>
-                    <h2>Dinas Ketahanan Pangan dan Pertanian</h2>
-                    <p><strong>Tabel Historis Perkembangan Harga Pangan Mingguan Tingkat Konsumen</strong> | Pasar: <strong>${marketTitle}</strong> | Periode: <strong>Bulan ${weeklyData.month_name} ${weeklyData.year}</strong></p>
-                </div>
-                <table>
-                    <thead>
-                        <tr>${tableHeaders}</tr>
-                    </thead>
-                    <tbody>
-                        ${tableRowsHtml}
-                    </tbody>
-                    <tfoot>
-                        <tr style="border-top: 2px solid #006565;">${avgRowHtml}</tr>
-                        <tr>${hetRowHtml}</tr>
-                    </tfoot>
-                </table>
-                <div class="legend">
-                    <strong>Keterangan:</strong>
-                    <span><span class="legend-box" style="background:#fef08a;border:1px solid #ca8a04;"></span>Kuning: Melebihi HET 1% - 10%</span>
-                    <span><span class="legend-box" style="background:#fee2e2;border:1px solid #dc2626;"></span>Merah: Melebihi HET &gt; 10%</span>
-                    <span><span class="legend-box" style="background:#ffffff;border:1px solid #cbd5e1;"></span>Putih: Normal / Sesuai HET</span>
-                </div>
-            </body>
-            </html>
-            `;
-            printWindow.document.open();
-            printWindow.document.write(html);
-            printWindow.document.close();
-            setTimeout(() => { printWindow.print(); }, 400);
-            return;
-        }
-
-        const periodText = historyPreset === 'month' && monthLabel
-            ? `Bulan ${monthLabel} ${historySelectedYear} (${historyStartDate} s/d ${historyEndDate})`
-            : `${historyStartDate} s/d ${historyEndDate}`;
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Mohon izinkan pop-up browser untuk mencetak / mendownload PDF.');
-            return;
-        }
-
-        const commoditiesToRender = historyCommodities.length > 0 ? historyCommodities : commoditiesList;
-
-        let tableHeaders = '<th>No</th><th>Tanggal</th>';
-        commoditiesToRender.forEach((c) => {
-            tableHeaders += `<th>${c.name}<br/><span style="font-weight:normal;font-size:7pt">(${c.unit})</span></th>`;
-        });
-
-        let tableRowsHtml = '';
-        historyRows.forEach((r, idx) => {
-            let cells = `<td style="text-align:center;font-weight:bold">${idx + 1}</td>`;
-            cells += `<td style="white-space:nowrap;font-weight:bold">${r.formatted_date || r.date}</td>`;
-            commoditiesToRender.forEach((c) => {
-                const price = r.prices[c.id];
-                const isAbove = r.is_above_het?.[c.id];
-                const diff = r.diffs?.[c.id];
-                const bgStyle = isAbove ? 'background-color:#fee2e2;color:#991b1b;font-weight:bold;' : '';
-                let arrowHtml = '';
-                if (diff === 'up') {
-                    arrowHtml = '<span style="color:#e11d48;font-weight:bold;margin-right:2px">▲</span>';
-                } else if (diff === 'down') {
-                    arrowHtml = '<span style="color:#059669;font-weight:bold;margin-right:2px">▼</span>';
-                }
-                cells += `<td style="text-align:right;white-space:nowrap;${bgStyle}">${price ? arrowHtml + formatCurrency(price) : '-'}</td>`;
-            });
-            tableRowsHtml += `<tr>${cells}</tr>`;
-        });
-
-        // 1. Baris Rata-rata periode
-        let avgRowHtml = '<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">Rata-rata</td>';
-        commoditiesToRender.forEach((c) => {
-            const avg = historyPeriodAvgs[c.id];
-            avgRowHtml += `<td style="text-align:right;font-weight:bold;background-color:#f8fafc;white-space:nowrap;color:#0f172a;">${avg !== null ? formatCurrency(avg) : '-'}</td>`;
-        });
-
-        // 2. Baris Harga HET/HAP
-        let hetRowHtml = '<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">Harga HET/HAP</td>';
-        commoditiesToRender.forEach((c) => {
-            const het = historyCommodityHets[c.id] ?? (historyRows[0]?.hets?.[c.id] ?? null);
-            hetRowHtml += `<td style="text-align:right;font-weight:bold;background-color:#f8fafc;white-space:nowrap;color:#0f172a;">${het !== null && Number(het) > 0 ? formatCurrency(Number(het)) : '-'}</td>`;
-        });
-
-        // 3. Baris % terhadap HET/HAP
-        let pctHetRowHtml = '<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">% thd HET/HAP</td>';
-        commoditiesToRender.forEach((c) => {
-            const avg = historyPeriodAvgs[c.id];
-            const het = historyCommodityHets[c.id] ?? (historyRows[0]?.hets?.[c.id] ?? null);
-            const res = getChangeColorAndText(avg, het ? Number(het) : null);
-            pctHetRowHtml += `<td style="text-align:right;font-weight:bold;white-space:nowrap;${res.style}">${res.text}</td>`;
-        });
-
-        // 4. Baris Rata-rata Bulan Lalu
-        const prevMonthLabelText = historyPrevMonthLabel ? ` (${historyPrevMonthLabel})` : '';
-        let prevMonthRowHtml = `<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">Rata-rata Bln Lalu${prevMonthLabelText}</td>`;
-        commoditiesToRender.forEach((c) => {
-            const prevAvg = historyPrevMonthAvgs[c.id];
-            prevMonthRowHtml += `<td style="text-align:right;font-weight:bold;background-color:#f8fafc;white-space:nowrap;color:#0f172a;">${prevAvg !== null && prevAvg !== undefined && Number(prevAvg) > 0 ? formatCurrency(Number(prevAvg)) : '-'}</td>`;
-        });
-
-        // 5. Baris % Kenaikan/Penurunan terhadap Bulan Lalu
-        let pctMonthRowHtml = '<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">% vs Bln Lalu</td>';
-        commoditiesToRender.forEach((c) => {
-            const avg = historyPeriodAvgs[c.id];
-            const prevAvg = historyPrevMonthAvgs[c.id];
-            const res = getChangeColorAndText(avg, prevAvg ? Number(prevAvg) : null);
-            pctMonthRowHtml += `<td style="text-align:right;font-weight:bold;white-space:nowrap;${res.style}">${res.text}</td>`;
-        });
-
-        // 6. Baris Standar Deviasi (STDEV)
-        let stdevRowHtml = '<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">Standar Deviasi (STDEV)</td>';
-        commoditiesToRender.forEach((c) => {
-            const st = historyPeriodStdevCv[c.id]?.stdev ?? null;
-            stdevRowHtml += `<td style="text-align:right;font-weight:bold;background-color:#f8fafc;white-space:nowrap;color:#0f172a;">${st !== null ? formatCurrency(st) : '-'}</td>`;
-        });
-
-        // 7. Baris CV (%)
-        let cvRowHtml = '<td colspan="2" style="text-align:center;font-weight:bold;background-color:#f1f5f9;color:#0f172a;">CV (%)</td>';
-        commoditiesToRender.forEach((c) => {
-            const cv = historyPeriodStdevCv[c.id]?.cv ?? null;
-            cvRowHtml += `<td style="text-align:right;font-weight:bold;background-color:#f8fafc;white-space:nowrap;color:#006565;">${cv !== null ? `${cv.toFixed(2)}%` : '-'}</td>`;
-        });
-
-        const html = `
-        <!DOCTYPE html>
-        <html lang="id">
-        <head>
-            <meta charset="UTF-8"/>
-            <title>Historis Perkembangan Harga Pangan - ${marketTitle}</title>
-            <style>
-                @page {
-                    size: landscape;
-                    margin: 8mm 6mm;
-                }
-                body {
-                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-                    margin: 0;
-                    padding: 10px;
-                    color: #0f172a;
-                    font-size: 7.5pt;
-                }
-                .no-print {
-                    margin-bottom: 12px;
-                    display: flex;
-                    gap: 10px;
-                    align-items: center;
-                    background: #f1f5f9;
-                    padding: 8px 12px;
-                    border-radius: 8px;
-                    border: 1px solid #cbd5e1;
-                }
-                .btn {
-                    background: #006565;
-                    color: white;
-                    border: none;
-                    padding: 6px 14px;
-                    border-radius: 6px;
-                    font-weight: bold;
-                    font-size: 8.5pt;
-                    cursor: pointer;
-                }
-                .btn-close {
-                    background: #64748b;
-                }
-                .header {
-                    text-align: center;
-                    margin-bottom: 10px;
-                    border-bottom: 2px solid #006565;
-                    padding-bottom: 6px;
-                }
-                .header h1 {
-                    margin: 0;
-                    font-size: 12pt;
-                    font-weight: 800;
-                    color: #0f172a;
-                    text-transform: uppercase;
-                }
-                .header h2 {
-                    margin: 2px 0 0 0;
-                    font-size: 10pt;
-                    font-weight: 700;
-                    color: #006565;
-                }
-                .header p {
-                    margin: 3px 0 0 0;
-                    font-size: 7.5pt;
-                    color: #475569;
-                }
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                }
-                th, td {
-                    border: 1px solid #cbd5e1;
-                    padding: 3.5px 4px;
-                    font-size: 7pt;
-                }
-                th {
-                    background-color: #006565;
-                    color: white;
-                    font-weight: bold;
-                    text-align: center;
-                    vertical-align: middle;
-                }
-                tbody tr:nth-child(even) {
-                    background-color: #f8fafc;
-                }
-                tfoot tr td {
-                    font-size: 6.8pt;
-                    padding: 3.5px 4px;
-                }
-                .footer {
-                    margin-top: 10px;
-                    display: flex;
-                    justify-content: space-between;
-                    font-size: 7pt;
-                    color: #64748b;
-                }
-                @media print {
-                    .no-print {
-                        display: none !important;
-                    }
-                    body {
-                        padding: 0;
-                    }
-                }
-            </style>
-        </head>
-        <body>
-            <div class="no-print">
-                <button class="btn" onclick="window.print()">🖨️ Cetak / Simpan sebagai PDF</button>
-                <button class="btn btn-close" onclick="window.close()">Tutup</button>
-                <span style="font-size: 8pt; color: #475569">Tips: Pada menu print browser, pilih <strong>Save as PDF</strong> dan orientasi <strong>Landscape</strong>.</span>
-            </div>
-            <div class="header">
-                <h1>Pemerintah Kabupaten Indramayu</h1>
-                <h2>Dinas Ketahanan Pangan dan Pertanian</h2>
-                <p><strong>Tabel Historis Perkembangan Harga Pangan Tingkat Konsumen</strong> | Pasar: <strong>${marketTitle}</strong> | Periode: <strong>${periodText}</strong></p>
-            </div>
-            <table>
-                <thead>
-                    <tr>${tableHeaders}</tr>
-                </thead>
-                <tbody>
-                    ${tableRowsHtml}
-                </tbody>
-                <tfoot>
-                    <tr style="border-top: 2px solid #006565;">${avgRowHtml}</tr>
-                    <tr>${hetRowHtml}</tr>
-                    <tr>${pctHetRowHtml}</tr>
-                    <tr>${prevMonthRowHtml}</tr>
-                    <tr>${pctMonthRowHtml}</tr>
-                    <tr>${stdevRowHtml}</tr>
-                    <tr>${cvRowHtml}</tr>
-                </tfoot>
-            </table>
-            <div class="legend" style="margin-top: 8px; font-size: 6.8pt; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-top: 1px dashed #cbd5e1; padding-top: 5px;">
-                <span><strong>Keterangan Tabel:</strong></span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="display:inline-block;width:9px;height:9px;background:#fee2e2;border:1px solid #fca5a5;border-radius:2px;"></span> Harga Di Atas HET</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="color:#e11d48;font-weight:bold;">▲</span> Naik vs Kemarin</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="color:#059669;font-weight:bold;">▼</span> Turun vs Kemarin</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="display:inline-block;width:9px;height:9px;background:#dcfce7;border:1px solid #86efac;border-radius:2px;"></span> Hijau: Penurunan</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="display:inline-block;width:9px;height:9px;background:#fef9c3;border:1px solid #fde047;border-radius:2px;"></span> Kuning: Kenaikan (1 - 10%)</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="display:inline-block;width:9px;height:9px;background:#fee2e2;border:1px solid #fca5a5;border-radius:2px;"></span> Merah: Kenaikan (&gt; 10%)</span>
-            </div>
-            <div class="footer">
-                <span>DKPP Kabupaten Indramayu &copy; ${new Date().getFullYear()}</span>
-                <span>Dicetak pada: ${new Date().toLocaleString('id-ID')}</span>
-            </div>
-        </body>
-        </html>
-        `;
-
-        printWindow.document.open();
-        printWindow.document.write(html);
-        printWindow.document.close();
-        setTimeout(() => {
-            printWindow.print();
-        }, 400);
+        setHistoryPdfPreviewOpen(true);
     };
 
     const handleDownloadMonthlyPdf = () => {
-        const marketObj = markets.find((m) => m.id === currentMarketId);
-        const marketTitle = marketObj?.name || selectedMarketName || 'Pasar Daerah Indramayu';
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Mohon izinkan pop-up browser untuk mencetak / mendownload PDF.');
-            return;
-        }
-
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-        let tableHeaders = '<th>No</th><th style="text-align:left">Komoditas</th><th>Sat</th><th>HET/HAP</th>';
-        monthNames.forEach((m) => {
-            tableHeaders += `<th>${m}</th>`;
-        });
-        tableHeaders += '<th>Rata-rata</th><th>STDEV</th><th>CV (%)</th>';
-
-        let tableRowsHtml = '';
-        const rowsToRender = filteredMonthlyCommodityRows.length > 0 ? filteredMonthlyCommodityRows : monthlyCommodityRows;
-        rowsToRender.forEach((row, idx) => {
-            let cells = `<td style="text-align:center;font-weight:bold">${idx + 1}</td>`;
-            cells += `<td style="text-align:left;white-space:nowrap;font-weight:bold">${row.name}</td>`;
-            cells += `<td style="text-align:center">${row.unit}</td>`;
-            cells += `<td style="text-align:right;white-space:nowrap">${row.current_het ? formatCurrency(row.current_het) : '-'}</td>`;
-
-            const monthVals: Array<number | null | undefined> = [];
-            for (let m = 1; m <= 12; m++) {
-                const price = row.monthly_prices[m];
-                monthVals.push(price);
-                const isAbove = row.is_above_het[m];
-                const bgStyle = isAbove ? 'background-color:#fee2e2;color:#991b1b;font-weight:bold;' : '';
-                cells += `<td style="text-align:right;white-space:nowrap;${bgStyle}">${price ? formatCurrency(price) : '-'}</td>`;
-            }
-
-            const rowStats = calculateStdevAndCv(monthVals);
-            cells += `<td style="text-align:right;font-weight:bold;white-space:nowrap">${row.yearly_average ? formatCurrency(row.yearly_average) : '-'}</td>`;
-            cells += `<td style="text-align:right;font-weight:bold;white-space:nowrap;background-color:#f8fafc;">${rowStats.stdev !== null ? formatCurrency(rowStats.stdev) : '-'}</td>`;
-            cells += `<td style="text-align:right;font-weight:bold;white-space:nowrap;background-color:#f8fafc;color:#006565;">${rowStats.cv !== null ? `${rowStats.cv.toFixed(2)}%` : '-'}</td>`;
-            tableRowsHtml += `<tr>${cells}</tr>`;
-        });
-
-        // Summary footer
-        let avgRowHtml = '<td colspan="4" style="text-align:center;font-weight:bold;background-color:#f1f5f9;">Rata-rata Semua Komoditas</td>';
-        for (let m = 1; m <= 12; m++) {
-            const avg = monthlySummary[m]?.average;
-            avgRowHtml += `<td style="text-align:right;font-weight:bold;background-color:#f8fafc;white-space:nowrap">${avg ? formatCurrency(avg) : '-'}</td>`;
-        }
-        avgRowHtml += '<td style="background-color:#f1f5f9;text-align:center">-</td><td style="background-color:#f1f5f9;text-align:center">-</td><td style="background-color:#f1f5f9;text-align:center">-</td>';
-
-        let hetCountRowHtml = '<td colspan="4" style="text-align:center;font-weight:bold;background-color:#f1f5f9;">Jml Komoditas di Atas HET</td>';
-        for (let m = 1; m <= 12; m++) {
-            const cnt = monthlySummary[m]?.above_het_count || 0;
-            const bgStyle = cnt > 0 ? 'background-color:#fee2e2;color:#991b1b;font-weight:bold;' : 'background-color:#f8fafc;';
-            hetCountRowHtml += `<td style="text-align:center;${bgStyle}">${cnt > 0 ? cnt + ' Komoditas' : '-'}</td>`;
-        }
-        hetCountRowHtml += '<td style="background-color:#f1f5f9;text-align:center">-</td><td style="background-color:#f1f5f9;text-align:center">-</td><td style="background-color:#f1f5f9;text-align:center">-</td>';
-
-        const html = `
-        <!DOCTYPE html>
-        <html lang="id">
-        <head>
-            <meta charset="UTF-8"/>
-            <title>Historis Rata-rata Bulanan Harga Pangan - ${marketTitle} (${monthlyHistYear})</title>
-            <style>
-                @page {
-                    size: landscape;
-                    margin: 8mm 6mm;
-                }
-                body {
-                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-                    margin: 0;
-                    padding: 10px;
-                    color: #0f172a;
-                    font-size: 7.5pt;
-                }
-                .no-print {
-                    margin-bottom: 12px;
-                    display: flex;
-                    gap: 10px;
-                    align-items: center;
-                    background: #f1f5f9;
-                    padding: 8px 12px;
-                    border-radius: 8px;
-                    border: 1px solid #cbd5e1;
-                }
-                .btn {
-                    background: #006565;
-                    color: white;
-                    border: none;
-                    padding: 6px 14px;
-                    border-radius: 6px;
-                    font-weight: bold;
-                    font-size: 8.5pt;
-                    cursor: pointer;
-                }
-                .btn-close {
-                    background: #64748b;
-                }
-                .header {
-                    text-align: center;
-                    margin-bottom: 10px;
-                    border-bottom: 2px solid #006565;
-                    padding-bottom: 6px;
-                }
-                .header h1 {
-                    margin: 0;
-                    font-size: 12pt;
-                    font-weight: 800;
-                    color: #0f172a;
-                    text-transform: uppercase;
-                }
-                .header h2 {
-                    margin: 2px 0 0 0;
-                    font-size: 10pt;
-                    font-weight: 700;
-                    color: #006565;
-                }
-                .header p {
-                    margin: 3px 0 0 0;
-                    font-size: 7.5pt;
-                    color: #475569;
-                }
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                }
-                th, td {
-                    border: 1px solid #cbd5e1;
-                    padding: 3.5px 4px;
-                    font-size: 7pt;
-                }
-                th {
-                    background-color: #006565;
-                    color: white;
-                    font-weight: bold;
-                    text-align: center;
-                    vertical-align: middle;
-                }
-                tbody tr:nth-child(even) {
-                    background-color: #f8fafc;
-                }
-                tfoot tr td {
-                    font-size: 6.8pt;
-                    padding: 3.5px 4px;
-                }
-                .footer {
-                    margin-top: 10px;
-                    display: flex;
-                    justify-content: space-between;
-                    font-size: 7pt;
-                    color: #64748b;
-                }
-                @media print {
-                    .no-print {
-                        display: none !important;
-                    }
-                    body {
-                        padding: 0;
-                    }
-                }
-            </style>
-        </head>
-        <body>
-            <div class="no-print">
-                <button class="btn" onclick="window.print()">🖨️ Cetak / Simpan sebagai PDF</button>
-                <button class="btn btn-close" onclick="window.close()">Tutup</button>
-                <span style="font-size: 8pt; color: #475569">Tips: Pada dialog browser, pilih <strong>Save as PDF</strong> dan orientasi <strong>Landscape</strong>.</span>
-            </div>
-            <div class="header">
-                <h1>Pemerintah Kabupaten Indramayu</h1>
-                <h2>Dinas Ketahanan Pangan dan Pertanian</h2>
-                <p><strong>Tabel Historis Harga Rata-rata Bulanan Pangan Tingkat Konsumen (Januari - Desember ${monthlyHistYear})</strong> | Pasar: <strong>${marketTitle}</strong></p>
-            </div>
-            <table>
-                <thead>
-                    <tr>${tableHeaders}</tr>
-                </thead>
-                <tbody>
-                    ${tableRowsHtml}
-                </tbody>
-                <tfoot>
-                    <tr style="border-top: 2px solid #006565;">${avgRowHtml}</tr>
-                    <tr>${hetCountRowHtml}</tr>
-                </tfoot>
-            </table>
-            <div class="legend" style="margin-top: 8px; font-size: 6.8pt; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-top: 1px dashed #cbd5e1; padding-top: 5px;">
-                <span><strong>Keterangan Tabel:</strong></span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="display:inline-block;width:9px;height:9px;background:#fee2e2;border:1px solid #fca5a5;border-radius:2px;"></span> <strong>Merah:</strong> Harga Rata-rata Bulanan Melebihi HET / HAP Acuan</span>
-                <span style="display:inline-flex;align-items:center;gap:3px;"><span style="display:inline-block;width:9px;height:9px;background:#ffffff;border:1px solid #cbd5e1;border-radius:2px;"></span> <strong>Normal:</strong> Sesuai atau Di Bawah HET</span>
-            </div>
-            <div class="footer">
-                <span>DKPP Kabupaten Indramayu &copy; ${new Date().getFullYear()}</span>
-                <span>Dicetak pada: ${new Date().toLocaleString('id-ID')}</span>
-            </div>
-        </body>
-        </html>
-        `;
-
-        printWindow.document.open();
-        printWindow.document.write(html);
-        printWindow.document.close();
-        setTimeout(() => {
-            printWindow.print();
-        }, 400);
+        setMonthlyPdfPreviewOpen(true);
     };
 
     const handleSendWhatsapp = (row: HistoryRow) => {
@@ -3004,6 +2570,19 @@ export default function HargaKonsumen({
                                     <RefreshCw className="h-4 w-4 animate-spin" />
                                 </div>
                             )}
+
+                            {/* Download Brosur Button */}
+                            {(!baseRoute || baseRoute === '/harga-konsumen') && (
+                                <button
+                                    type="button"
+                                    onClick={openBrochureModal}
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#006565] to-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:from-[#005252] hover:to-emerald-700 active:scale-[0.98] cursor-pointer"
+                                    title="Download Brosur Info Harga Pangan (Harian, Bulanan, Tahunan)"
+                                >
+                                    <Download className="h-4 w-4 shrink-0" />
+                                    <span className="whitespace-nowrap">Download Brosur</span>
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -3500,6 +3079,41 @@ export default function HargaKonsumen({
                                         </div>
                                     )}
 
+                                    {/* Opsi Jenis Grafik (Batang / Garis) khusus Tabulasi Mingguan & Bulanan */}
+                                    {(chartTab === 'weekly' || chartTab === 'monthly') && (
+                                        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
+                                            <span className="font-bold text-slate-600 shrink-0">Tampilan:</span>
+                                            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setChartVisualType('bar')}
+                                                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                                                        chartVisualType === 'bar'
+                                                            ? 'bg-[#006565] text-white shadow-xs'
+                                                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                                    }`}
+                                                    title="Tampilkan sebagai Grafik Batang"
+                                                >
+                                                    <BarChart3 className="h-3.5 w-3.5" />
+                                                    <span>Batang</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setChartVisualType('line')}
+                                                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                                                        chartVisualType === 'line'
+                                                            ? 'bg-[#006565] text-white shadow-xs'
+                                                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                                    }`}
+                                                    title="Tampilkan sebagai Grafik Garis"
+                                                >
+                                                    <LineChart className="h-3.5 w-3.5" />
+                                                    <span>Garis</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                 </div>
 
                                 {/* Area Canvas Grafik */}
@@ -3520,7 +3134,7 @@ export default function HargaKonsumen({
                                                 <BarChart3 className="h-8 w-8 stroke-1 text-slate-300" />
                                                 <span className="mt-2 text-xs">Belum ada rekaman harga untuk parameter yang dipilih.</span>
                                             </div>
-                                        ) : chartTab === 'daily' ? (
+                                        ) : chartTab === 'daily' || chartVisualType === 'line' ? (
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <AreaChart
                                                     data={chartPoints}
@@ -4620,61 +4234,6 @@ export default function HargaKonsumen({
                                                 <td className="px-3.5 py-2.5 text-center border-l border-slate-200 text-slate-400 bg-slate-50">-</td>
                                                 <td className="px-3.5 py-2.5 text-center border-l border-slate-200 text-slate-400 bg-slate-50">-</td>
                                             </tr>
-
-                                            {/* Baris 2: Jumlah Komoditas di Atas HET */}
-                                            <tr>
-                                                <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2.5 text-center font-bold text-slate-500 border-r border-slate-200">
-                                                    -
-                                                </td>
-                                                <td className="sticky left-[50px] z-20 bg-slate-100 px-4 py-2.5 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-rose-800">
-                                                    Komoditas di Atas HET
-                                                </td>
-                                                <td className="px-3 py-2.5 text-center text-slate-400 border-r border-slate-200">
-                                                    -
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-right font-mono font-bold text-slate-400 border-r border-slate-200">
-                                                    -
-                                                </td>
-                                                {weeklyData.weeks.map((w) => {
-                                                    const countWarning = weeklyData.commodity_rows.filter(
-                                                        (c) => c.weeks[w.num]?.status === 'warning'
-                                                    ).length;
-                                                    const countDanger = weeklyData.commodity_rows.filter(
-                                                        (c) => c.weeks[w.num]?.status === 'danger'
-                                                    ).length;
-                                                    const totalAbove = countWarning + countDanger;
-                                                    return (
-                                                        <td
-                                                            key={w.num}
-                                                            className={`px-3.5 py-2.5 text-right border-r border-slate-200 font-mono font-black whitespace-nowrap ${
-                                                                totalAbove > 0 ? 'bg-rose-50 text-rose-900' : 'bg-slate-50 text-emerald-700'
-                                                            }`}
-                                                        >
-                                                            {totalAbove > 0 ? (
-                                                                <span title={`${countWarning} komoditas naik 1-10% (Kuning), ${countDanger} komoditas naik >10% (Merah)`}>
-                                                                    {totalAbove} Komoditas
-                                                                </span>
-                                                            ) : (
-                                                                <span className="text-emerald-700 font-bold">0 (Aman)</span>
-                                                            )}
-                                                        </td>
-                                                    );
-                                                })}
-                                                <td className="px-4 py-2.5 text-right border-l-2 border-emerald-300 font-mono font-black whitespace-nowrap bg-rose-50 text-rose-900">
-                                                    {(() => {
-                                                        const totalAboveMonth = weeklyData.commodity_rows.filter(
-                                                            (c) => c.month_status === 'warning' || c.month_status === 'danger'
-                                                        ).length;
-                                                        return totalAboveMonth > 0 ? (
-                                                            `${totalAboveMonth} Komoditas`
-                                                        ) : (
-                                                            <span className="text-emerald-700 font-bold">0 (Aman)</span>
-                                                        );
-                                                    })()}
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-center border-l border-slate-200 text-slate-400 bg-slate-50">-</td>
-                                                <td className="px-3.5 py-2.5 text-center border-l border-slate-200 text-slate-400 bg-slate-50">-</td>
-                                            </tr>
                                         </tfoot>
                                     </table>
                                 </div>
@@ -5516,7 +5075,7 @@ export default function HargaKonsumen({
                                                         );
                                                     })}
                                                 </tbody>
-                                                {/* TFoot: Rata-rata Tahunan, STDEV & CV (%) */}
+                                                {/* TFoot: Rata-rata Tahunan, Harga HET/HAP, Nilai Min, Nilai Max, STDEV, CV (%), Target CV */}
                                                 <tfoot className="border-t-2 border-slate-300 bg-slate-50 font-semibold text-slate-800">
                                                     <tr className="border-b border-slate-200">
                                                         <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
@@ -5533,6 +5092,75 @@ export default function HargaKonsumen({
                                                                 {c.yearly_average ? formatCurrency(c.yearly_average) : '-'}
                                                             </td>
                                                         ))}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr className="border-b border-slate-200">
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-800">
+                                                            Harga HET/HAP
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => (
+                                                            <td
+                                                                key={c.id}
+                                                                className="px-3 py-2 text-right border-r border-slate-200 font-mono font-bold whitespace-nowrap bg-slate-50 text-slate-800"
+                                                            >
+                                                                {c.current_het ? formatCurrency(c.current_het) : '-'}
+                                                            </td>
+                                                        ))}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr className="border-b border-slate-200">
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-800">
+                                                            Nilai Min
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => {
+                                                            const valid = monthlyMonths
+                                                                .map((m) => c.monthly_prices[m.num])
+                                                                .filter((v): v is number => v !== null && v !== undefined && Number(v) > 0);
+                                                            const minVal = valid.length > 0 ? Math.min(...valid) : null;
+                                                            return (
+                                                                <td
+                                                                    key={c.id}
+                                                                    className="px-3 py-2 text-right border-r border-slate-200 font-mono font-bold whitespace-nowrap bg-slate-50 text-emerald-700"
+                                                                >
+                                                                    {minVal !== null ? formatCurrency(minVal) : '-'}
+                                                                </td>
+                                                            );
+                                                        })}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr className="border-b border-slate-200">
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-800">
+                                                            Nilai Max
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => {
+                                                            const valid = monthlyMonths
+                                                                .map((m) => c.monthly_prices[m.num])
+                                                                .filter((v): v is number => v !== null && v !== undefined && Number(v) > 0);
+                                                            const maxVal = valid.length > 0 ? Math.max(...valid) : null;
+                                                            return (
+                                                                <td
+                                                                    key={c.id}
+                                                                    className="px-3 py-2 text-right border-r border-slate-200 font-mono font-bold whitespace-nowrap bg-slate-50 text-rose-700"
+                                                                >
+                                                                    {maxVal !== null ? formatCurrency(maxVal) : '-'}
+                                                                </td>
+                                                            );
+                                                        })}
                                                         <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
                                                             -
                                                         </td>
@@ -5560,7 +5188,7 @@ export default function HargaKonsumen({
                                                             -
                                                         </td>
                                                     </tr>
-                                                    <tr>
+                                                    <tr className="border-b border-slate-200">
                                                         <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
                                                             -
                                                         </td>
@@ -5576,6 +5204,28 @@ export default function HargaKonsumen({
                                                                     className="px-3 py-2 text-right border-r border-slate-200 font-mono font-black whitespace-nowrap bg-emerald-50/40 text-[#006565]"
                                                                 >
                                                                     {mSt.cv !== null ? `${mSt.cv.toFixed(2)}%` : '-'}
+                                                                </td>
+                                                            );
+                                                        })}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-800">
+                                                            Target CV (Bapanas)
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => {
+                                                            const targetCv = getBapanasTargetCv(c.name);
+                                                            return (
+                                                                <td
+                                                                    key={c.id}
+                                                                    className="px-3 py-2 text-center border-r border-slate-200 font-mono font-bold whitespace-nowrap bg-slate-50 text-slate-700"
+                                                                >
+                                                                    {targetCv !== null ? `${targetCv}%` : ''}
                                                                 </td>
                                                             );
                                                         })}
@@ -5642,6 +5292,368 @@ export default function HargaKonsumen({
                         </Link>
                     </div>
                 </main>
+
+                {/* Modal Preview PDF Perkembangan Harga Harian / Mingguan (DomPDF) */}
+                <Dialog
+                    open={historyPdfPreviewOpen}
+                    onOpenChange={setHistoryPdfPreviewOpen}
+                >
+                    <DialogContent className="flex h-[92vh] w-[96vw] max-w-[96vw] flex-col rounded-2xl p-4 sm:max-w-[96vw] sm:p-5">
+                        <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+                            <div>
+                                <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
+                                    <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                                    Preview PDF Perkembangan Harga{' '}
+                                    {historyViewMode === 'weekly'
+                                        ? 'Mingguan'
+                                        : 'Harian'}
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-slate-500">
+                                    Preview laporan A4 Landscape untuk{' '}
+                                    {markets.find((m) => m.id === currentMarketId)?.name ||
+                                        selectedMarketName ||
+                                        'Pasar Daerah Indramayu'}{' '}
+                                    ({historyStartDate} s/d {historyEndDate})
+                                    sebelum diunduh.
+                                </DialogDescription>
+                            </div>
+                            <div className="mr-6 flex shrink-0 items-center gap-2">
+                                <a
+                                    href={historyPdfUrl}
+                                    download={`Perkembangan_Harga_${historyViewMode === 'weekly' ? 'Mingguan' : 'Harian'}_${historyStartDate}_sd_${historyEndDate}.pdf`}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-700"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    Unduh PDF
+                                </a>
+                                <a
+                                    href={historyPdfUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006565] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#005050]"
+                                >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    Buka di Tab Baru
+                                </a>
+                            </div>
+                        </DialogHeader>
+                        <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                            {historyPdfPreviewOpen && (
+                                <iframe
+                                    src={historyPdfUrl}
+                                    title="Preview PDF Perkembangan Harga Harian"
+                                    className="h-full w-full border-0"
+                                />
+                            )}
+                        </div>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Modal Preview PDF Historis Rata-rata Bulanan (DomPDF, seperti SKPG) */}
+                <Dialog
+                    open={monthlyPdfPreviewOpen}
+                    onOpenChange={setMonthlyPdfPreviewOpen}
+                >
+                    <DialogContent className="flex h-[92vh] w-[96vw] max-w-[96vw] flex-col rounded-2xl p-4 sm:max-w-[96vw] sm:p-5">
+                        <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+                            <div>
+                                <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
+                                    <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                                    Preview PDF Historis Harga Rata-rata Bulanan ({monthlyHistYear})
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-slate-500">
+                                    Preview laporan A4 Landscape untuk{' '}
+                                    {markets.find((m) => m.id === currentMarketId)?.name ||
+                                        selectedMarketName ||
+                                        'Pasar Daerah Indramayu'}{' '}
+                                    sebelum diunduh.
+                                </DialogDescription>
+                            </div>
+                            <div className="mr-6 flex shrink-0 items-center gap-2">
+                                <a
+                                    href={monthlyPdfUrl}
+                                    download={`Historis_Rata_Rata_Bulanan_${monthlyHistYear}.pdf`}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-700"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    Unduh PDF
+                                </a>
+                                <a
+                                    href={monthlyPdfUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006565] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#005050]"
+                                >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    Buka di Tab Baru
+                                </a>
+                            </div>
+                        </DialogHeader>
+                        <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                            {monthlyPdfPreviewOpen && (
+                                <iframe
+                                    src={monthlyPdfUrl}
+                                    title="Preview PDF Historis Harga Rata-rata Bulanan"
+                                    className="h-full w-full border-0"
+                                />
+                            )}
+                        </div>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Modal Preview & Download Brosur Info Harga Pangan (Harian / Bulanan / Tahunan) */}
+                <Dialog
+                    open={brochureModalOpen}
+                    onOpenChange={setBrochureModalOpen}
+                >
+                    <DialogContent className="flex h-[94vh] w-[96vw] max-w-[96vw] flex-col rounded-2xl p-4 sm:max-w-[96vw] sm:p-5">
+                        <DialogHeader className="flex flex-col gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
+                                    <FileText className="h-4 w-4 text-[#006565]" />
+                                    Download Brosur Info Harga Pangan (PDF)
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-slate-500">
+                                    Pilih periode brosur Harian (pilih tanggal), Mingguan (pilih minggu), Bulanan, atau Tahunan lalu unduh sebagai poster A4 Portrait.
+                                </DialogDescription>
+                            </div>
+                            <div className="mr-6 flex shrink-0 items-center gap-2">
+                                <a
+                                    href={brochurePdfUrl}
+                                    download={brochureDownloadFilename}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    Unduh Brosur (PDF)
+                                </a>
+                                <a
+                                    href={brochurePdfUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006565] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#005050]"
+                                >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    Buka di Tab Baru
+                                </a>
+                            </div>
+                        </DialogHeader>
+
+                        {/* Filter Controls for Brochure Mode & Period */}
+                        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                            {/* Mode Tabs */}
+                            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
+                                {(
+                                    [
+                                        { id: 'daily', label: 'Harian' },
+                                        { id: 'weekly', label: 'Mingguan' },
+                                        { id: 'monthly', label: 'Bulanan' },
+                                        { id: 'yearly', label: 'Tahunan' },
+                                    ] as const
+                                ).map((tab) => (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setBrochureMode(tab.id)}
+                                        className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                                            brochureMode === tab.id
+                                                ? 'bg-[#006565] text-white shadow-xs'
+                                                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Period Picker based on Mode */}
+                            {brochureMode === 'daily' && (
+                                <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                    <Calendar className="h-3.5 w-3.5 text-[#006565]" />
+                                    <label htmlFor="brochure-date" className="font-semibold text-slate-500">
+                                        Tanggal:
+                                    </label>
+                                    <input
+                                        id="brochure-date"
+                                        type="date"
+                                        value={brochureDate}
+                                        min={minDate || undefined}
+                                        max={maxDate || undefined}
+                                        onChange={(e) => setBrochureDate(e.target.value)}
+                                        className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                    />
+                                </div>
+                            )}
+
+                            {brochureMode === 'weekly' && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                        <Calendar className="h-3.5 w-3.5 text-[#006565]" />
+                                        <label htmlFor="brochure-week-month" className="font-semibold text-slate-500">
+                                            Bulan:
+                                        </label>
+                                        <select
+                                            id="brochure-week-month"
+                                            value={brochureMonth}
+                                            onChange={(e) => setBrochureMonth(Number(e.target.value))}
+                                            className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                        >
+                                            {BROCHURE_MONTH_NAMES.map((mName, idx) => (
+                                                <option key={idx + 1} value={idx + 1}>
+                                                    {mName}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                        <label htmlFor="brochure-week-year" className="font-semibold text-slate-500">
+                                            Tahun:
+                                        </label>
+                                        <select
+                                            id="brochure-week-year"
+                                            value={brochureYear}
+                                            onChange={(e) => setBrochureYear(Number(e.target.value))}
+                                            className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                        >
+                                            {brochureYearsList.map((yr) => (
+                                                <option key={yr} value={yr}>
+                                                    {yr}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                        <label htmlFor="brochure-week-num" className="font-semibold text-slate-500">
+                                            Minggu:
+                                        </label>
+                                        <select
+                                            id="brochure-week-num"
+                                            value={brochureWeek}
+                                            onChange={(e) => setBrochureWeek(Number(e.target.value))}
+                                            className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                        >
+                                            {brochureAvailableWeeks.map((w) => (
+                                                <option key={w.num} value={w.num}>
+                                                    {w.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
+
+                            {brochureMode === 'monthly' && (
+                                <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                        <Calendar className="h-3.5 w-3.5 text-[#006565]" />
+                                        <label htmlFor="brochure-month" className="font-semibold text-slate-500">
+                                            Bulan:
+                                        </label>
+                                        <select
+                                            id="brochure-month"
+                                            value={brochureMonth}
+                                            onChange={(e) => setBrochureMonth(Number(e.target.value))}
+                                            className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                        >
+                                            {BROCHURE_MONTH_NAMES.map((mName, idx) => (
+                                                <option key={idx + 1} value={idx + 1}>
+                                                    {mName}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                        <label htmlFor="brochure-month-year" className="font-semibold text-slate-500">
+                                            Tahun:
+                                        </label>
+                                        <select
+                                            id="brochure-month-year"
+                                            value={brochureYear}
+                                            onChange={(e) => setBrochureYear(Number(e.target.value))}
+                                            className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                        >
+                                            {brochureYearsList.map((yr) => (
+                                                <option key={yr} value={yr}>
+                                                    {yr}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
+
+                            {brochureMode === 'yearly' && (
+                                <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                    <Calendar className="h-3.5 w-3.5 text-[#006565]" />
+                                    <label htmlFor="brochure-year" className="font-semibold text-slate-500">
+                                        Tahun:
+                                    </label>
+                                    <select
+                                        id="brochure-year"
+                                        value={brochureYear}
+                                        onChange={(e) => setBrochureYear(Number(e.target.value))}
+                                        className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                    >
+                                        {brochureYearsList.map((yr) => (
+                                            <option key={yr} value={yr}>
+                                                {yr}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            {/* Market Selector */}
+                            {markets.length > 0 && (
+                                <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                                    <Store className="h-3.5 w-3.5 text-[#006565]" />
+                                    <label htmlFor="brochure-market" className="font-semibold text-slate-500">
+                                        Pasar:
+                                    </label>
+                                    <select
+                                        id="brochure-market"
+                                        value={brochureMarketId}
+                                        onChange={(e) => setBrochureMarketId(Number(e.target.value))}
+                                        className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-white"
+                                    >
+                                        {markets.map((m) => (
+                                            <option key={m.id} value={m.id}>
+                                                {m.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Live PDF Preview */}
+                        <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                            {brochureModalOpen && brochureLoading && (
+                                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/90 backdrop-blur-xs dark:bg-slate-900/90">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#006565]/10 text-[#006565]">
+                                        <RefreshCw className="h-6 w-6 animate-spin" />
+                                    </div>
+                                    <div className="text-center">
+                                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                                            Memuat Brosur Info Harga Pangan...
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                            Sedang menyiapkan data harga 25 komoditas &amp; grafik tren PDF
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                            {brochureModalOpen && (
+                                <iframe
+                                    key={brochurePdfUrl}
+                                    src={brochurePdfUrl}
+                                    onLoad={() => setBrochureLoading(false)}
+                                    title="Preview Brosur Info Harga Pangan"
+                                    className="h-full w-full border-0"
+                                />
+                            )}
+                        </div>
+                    </DialogContent>
+                </Dialog>
 
                 {/* Public Portal Footer */}
                 <PortalFooter />

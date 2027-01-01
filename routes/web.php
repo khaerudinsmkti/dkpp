@@ -364,8 +364,11 @@ Route::get('/harga-produsen', function (Request $request) {
 Route::get('/api/public-chart-data', [ConsumerPriceController::class, 'chartData'])->name('public.chart-data');
 Route::get('/api/public-history-data', [ConsumerPriceController::class, 'historyData'])->name('public.history-data');
 Route::get('/api/public-history-excel', [ConsumerPriceController::class, 'historyExcel'])->name('public.history-excel');
+Route::get('/api/public-history-pdf', [ConsumerPriceController::class, 'historyPdf'])->name('public.history-pdf');
 Route::get('/api/public-monthly-history-data', [ConsumerPriceController::class, 'monthlyHistoryData'])->name('public.monthly-history-data');
 Route::get('/api/public-monthly-history-excel', [ConsumerPriceController::class, 'monthlyHistoryExcel'])->name('public.monthly-history-excel');
+Route::get('/api/public-monthly-history-pdf', [ConsumerPriceController::class, 'monthlyHistoryPdf'])->name('public.monthly-history-pdf');
+Route::get('/api/public-brochure-pdf', [ConsumerPriceController::class, 'brochurePdf'])->name('public.brochure-pdf');
 
 Route::get('/api/silinda-chart-data', [\App\Http\Controllers\SilindaPublicController::class, 'chartData'])->name('public.silinda-chart-data');
 Route::get('/api/silinda-history-data', [\App\Http\Controllers\SilindaPublicController::class, 'historyData'])->name('public.silinda-history-data');
