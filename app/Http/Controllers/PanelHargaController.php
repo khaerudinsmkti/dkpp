@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BapanasHoliday;
 use App\Models\ConsumerPrice;
 use App\Models\Market;
 use App\Models\PanelHargaLog;
@@ -162,6 +163,17 @@ class PanelHargaController extends Controller
                     : '-',
             ]);
 
+        $holidays = BapanasHoliday::query()
+            ->orderBy('holiday_date')
+            ->get()
+            ->map(fn (BapanasHoliday $h): array => [
+                'id' => $h->id,
+                'holiday_date' => $h->holiday_date?->format('Y-m-d') ?? '',
+                'name' => $h->name,
+                'is_active' => (bool) $h->is_active,
+            ])
+            ->values();
+
         return Inertia::render('panel-harga/index', [
             'setting' => $settingData,
             'markets' => $markets,
@@ -170,6 +182,8 @@ class PanelHargaController extends Controller
             'availableLogMonths' => $availableLogMonths,
             'syncedConsumerPrices' => $syncedConsumerPrices,
             'consumerPerPage' => $consumerPerPage,
+            'holidays' => $holidays,
+            'todayHolidayStatus' => BapanasHoliday::checkDate(now('Asia/Jakarta')),
             'statistics' => [
                 'total_logs' => PanelHargaLog::count(),
                 'today_count' => PanelHargaLog::whereBetween('sent_at', [$todayStart, $todayEnd])->count(),
@@ -277,6 +291,177 @@ class PanelHargaController extends Controller
         ]);
 
         return back()->with('success', 'Menit jadwal berhasil diacak ulang ke '.$next->copy()->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB.');
+    }
+
+    public function storeHoliday(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'holiday_date' => ['required', 'date_format:Y-m-d'],
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        BapanasHoliday::updateOrCreate(
+            ['holiday_date' => $validated['holiday_date']],
+            [
+                'name' => trim($validated['name']),
+                'is_active' => true,
+            ],
+        );
+
+        return back()->with('success', "Tanggal merah {$validated['holiday_date']} ({$validated['name']}) berhasil disimpan.");
+    }
+
+    public function toggleHoliday(BapanasHoliday $holiday): RedirectResponse
+    {
+        $holiday->update(['is_active' => ! $holiday->is_active]);
+
+        return back()->with('success', 'Status tanggal merah berhasil diperbarui.');
+    }
+
+    public function destroyHoliday(BapanasHoliday $holiday): RedirectResponse
+    {
+        $holiday->delete();
+
+        return back()->with('success', 'Tanggal merah berhasil dihapus.');
+    }
+
+    /**
+     * Sync Indonesian National Holidays & Cuti Bersama (SKB 3 Menteri) for a given year
+     * using resilient multi-source public JSON feeds.
+     */
+    public function syncHolidays(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'year' => ['required', 'integer', 'min:2025', 'max:2035'],
+        ]);
+
+        $year = (int) $validated['year'];
+        $collected = [];
+        $sourceLabel = '';
+
+        // Source 1: APIHariLibur_V2 (GitHub CDN — kalender SKB 3 Menteri & Cuti Bersama)
+        try {
+            $res = Http::timeout(12)
+                ->acceptJson()
+                ->get('https://raw.githubusercontent.com/guangrei/APIHariLibur_V2/main/calendar.min.json');
+
+            if ($res->successful() && is_array($res->json())) {
+                $prefix = $year.'-';
+                foreach ($res->json() as $dateKey => $meta) {
+                    if (! is_string($dateKey) || ! str_starts_with($dateKey, $prefix) || ! is_array($meta)) {
+                        continue;
+                    }
+                    if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateKey)) {
+                        continue;
+                    }
+                    $isHoliday = (bool) ($meta['holiday'] ?? false);
+                    $summaries = is_array($meta['summary'] ?? null) ? $meta['summary'] : [];
+                    $descriptions = is_array($meta['description'] ?? null) ? $meta['description'] : [];
+
+                    if (! $isHoliday && empty($summaries)) {
+                        continue;
+                    }
+
+                    $name = trim(implode(' / ', array_filter(array_map('strval', $summaries))));
+                    if ($name === '') {
+                        $name = trim(implode(' / ', array_filter(array_map('strval', $descriptions))));
+                    }
+                    if ($name !== '') {
+                        $collected[$dateKey] = $name;
+                    }
+                }
+                if (! empty($collected)) {
+                    $sourceLabel = 'Kalender SKB 3 Menteri (APIHariLibur_V2)';
+                }
+            }
+        } catch (\Throwable) {
+            // Fall through to next source
+        }
+
+        // Source 2: api-harilibur.vercel.app
+        if (empty($collected)) {
+            try {
+                $res = Http::timeout(12)
+                    ->acceptJson()
+                    ->get("https://api-harilibur.vercel.app/api?year={$year}");
+
+                if ($res->successful() && is_array($res->json())) {
+                    foreach ($res->json() as $item) {
+                        if (! is_array($item)) {
+                            continue;
+                        }
+                        if (isset($item['is_national_holiday']) && ! $item['is_national_holiday']) {
+                            continue;
+                        }
+                        $rawDate = trim((string) ($item['holiday_date'] ?? ''));
+                        $name = trim((string) ($item['holiday_name'] ?? ''));
+                        if ($rawDate !== '' && $name !== '') {
+                            try {
+                                $normDate = Carbon::parse($rawDate)->format('Y-m-d');
+                                if (str_starts_with($normDate, $year.'-')) {
+                                    $collected[$normDate] = $name;
+                                }
+                            } catch (\Throwable) {
+                                // Skip invalid date
+                            }
+                        }
+                    }
+                    if (! empty($collected)) {
+                        $sourceLabel = 'API Hari Libur Nasional (api-harilibur)';
+                    }
+                }
+            } catch (\Throwable) {
+                // Fall through to next source
+            }
+        }
+
+        // Source 3: Nager.Date Public Holidays Indonesia
+        if (empty($collected)) {
+            try {
+                $res = Http::timeout(12)
+                    ->acceptJson()
+                    ->get("https://date.nager.at/api/v3/PublicHolidays/{$year}/ID");
+
+                if ($res->successful() && is_array($res->json())) {
+                    foreach ($res->json() as $item) {
+                        if (! is_array($item)) {
+                            continue;
+                        }
+                        $dateKey = trim((string) ($item['date'] ?? ''));
+                        $name = trim((string) ($item['localName'] ?? $item['name'] ?? ''));
+                        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateKey) && $name !== '') {
+                            $collected[$dateKey] = $name;
+                        }
+                    }
+                    if (! empty($collected)) {
+                        $sourceLabel = 'Public Holidays ID (Nager.Date)';
+                    }
+                }
+            } catch (\Throwable) {
+                // All sources failed
+            }
+        }
+
+        if (empty($collected)) {
+            return back()->withErrors([
+                'error' => "Data hari libur nasional tahun {$year} belum tersedia di sumber online atau koneksi internet server sedang terganggu. Anda tetap dapat menambah tanggal merah secara manual.",
+            ]);
+        }
+
+        ksort($collected);
+        foreach ($collected as $dateStr => $name) {
+            BapanasHoliday::updateOrCreate(
+                ['holiday_date' => $dateStr],
+                [
+                    'name' => mb_substr($name, 0, 255),
+                    'is_active' => true,
+                ],
+            );
+        }
+
+        $total = count($collected);
+
+        return back()->with('success', "Berhasil menyinkronkan {$total} hari libur nasional & cuti bersama tahun {$year} dari {$sourceLabel}.");
     }
 
     public function saveAutoSyncConsumer(Request $request): RedirectResponse
@@ -550,6 +735,14 @@ class PanelHargaController extends Controller
 
     public function sendRow(Request $request): JsonResponse
     {
+        $holidayCheck = BapanasHoliday::checkDate(now('Asia/Jakarta'));
+        if ($holidayCheck['is_holiday']) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Pengiriman ke API Bapanas diblokir hari ini karena {$holidayCheck['reason']}. Mulai tahun 2027 pengiriman hanya dilakukan pada hari kerja (Senin–Jumat).",
+            ], 422);
+        }
+
         $validated = $request->validate([
             'batch_code' => ['required', 'string', 'max:50'],
             'nama_usaha' => ['required', 'string', 'max:255'],
@@ -633,6 +826,14 @@ class PanelHargaController extends Controller
 
     public function retryLog(Request $request, PanelHargaLog $panelHargaLog): JsonResponse
     {
+        $holidayCheck = BapanasHoliday::checkDate(now('Asia/Jakarta'));
+        if ($holidayCheck['is_holiday']) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Pengiriman ulang ke API Bapanas diblokir hari ini karena {$holidayCheck['reason']}. Mulai tahun 2027 pengiriman hanya dilakukan pada hari kerja (Senin–Jumat).",
+            ], 422);
+        }
+
         $setting = PanelHargaSetting::first();
         $token = $setting?->getDecryptedToken();
 

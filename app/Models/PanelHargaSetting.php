@@ -130,6 +130,9 @@ class PanelHargaSetting extends Model
             $targetDay->addDay();
         }
 
+        // Mulai tahun 2027: lewati Sabtu, Minggu, dan Tanggal Merah
+        $targetDay = BapanasHoliday::nextWorkingDay($targetDay);
+
         $windowStart = Carbon::parse($targetDay->toDateString().' '.$startStr.':00', 'Asia/Jakarta');
         $windowEnd = Carbon::parse($targetDay->toDateString().' '.$endStr.':00', 'Asia/Jakarta');
 
@@ -137,10 +140,14 @@ class PanelHargaSetting extends Model
             $windowEnd = $windowStart->copy()->addHour();
         }
 
-        // Jika hari ini jendela waktu sudah lewat, pindahkan ke besok
+        // Jika hari ini jendela waktu sudah lewat, pindahkan ke hari kerja berikutnya
         if (! $forceTomorrow && $nowWib->gte($windowEnd)) {
-            $windowStart->addDay();
-            $windowEnd->addDay();
+            $nextWorkDay = BapanasHoliday::nextWorkingDay($windowStart->copy()->addDay()->startOfDay());
+            $windowStart = Carbon::parse($nextWorkDay->toDateString().' '.$startStr.':00', 'Asia/Jakarta');
+            $windowEnd = Carbon::parse($nextWorkDay->toDateString().' '.$endStr.':00', 'Asia/Jakarta');
+            if ($windowEnd->lte($windowStart)) {
+                $windowEnd = $windowStart->copy()->addHour();
+            }
         }
 
         // Jika masih di tengah-tengah jendela hari ini, pilih sisa waktu yang masih di depan
@@ -148,8 +155,12 @@ class PanelHargaSetting extends Model
         if (! $forceTomorrow && $nowWib->gt($windowStart) && $nowWib->lt($windowEnd)) {
             $effectiveStart = $nowWib->copy()->addMinute()->startOfMinute();
             if ($effectiveStart->gte($windowEnd)) {
-                $windowStart->addDay();
-                $windowEnd->addDay();
+                $nextWorkDay = BapanasHoliday::nextWorkingDay($windowStart->copy()->addDay()->startOfDay());
+                $windowStart = Carbon::parse($nextWorkDay->toDateString().' '.$startStr.':00', 'Asia/Jakarta');
+                $windowEnd = Carbon::parse($nextWorkDay->toDateString().' '.$endStr.':00', 'Asia/Jakarta');
+                if ($windowEnd->lte($windowStart)) {
+                    $windowEnd = $windowStart->copy()->addHour();
+                }
                 $effectiveStart = $windowStart->copy();
             }
         }

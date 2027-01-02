@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\BapanasHoliday;
 use App\Models\PanelHargaEntry;
 use App\Models\PanelHargaSetting;
 use Illuminate\Console\Command;
@@ -62,15 +63,9 @@ class HargaPanganAutoCopyCommand extends Command
             return self::SUCCESS;
         }
 
-        $prevDateQuery = PanelHargaEntry::query();
-        if ($targetMode === 'tomorrow') {
-            $prevDateQuery->whereDate('entry_date', '<=', $todayWib);
-        } else {
-            $prevDateQuery->whereDate('entry_date', '<', $todayWib);
-        }
-        $prevDateRow = $prevDateQuery->orderByDesc('entry_date')->first();
+        $sourceDate = BapanasHoliday::findLastWorkingDaySourceDate($todayWib, $targetMode === 'tomorrow');
 
-        if (! $prevDateRow?->entry_date) {
+        if (! $sourceDate) {
             $setting->update([
                 'last_auto_copy_date' => $todayWib,
                 'last_auto_copy_at' => now(),
@@ -81,19 +76,21 @@ class HargaPanganAutoCopyCommand extends Command
             return self::SUCCESS;
         }
 
-        $sourceDate = $prevDateRow->entry_date->format('Y-m-d');
         $sourceRows = PanelHargaEntry::whereDate('entry_date', $sourceDate)
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
 
+        $targetHoliday = BapanasHoliday::checkDate($targetDate);
+        $isTargetHoliday = $targetHoliday['is_holiday'];
+
         $copiedCount = 0;
-        DB::transaction(function () use ($sourceRows, $targetDate, &$copiedCount) {
+        DB::transaction(function () use ($sourceRows, $targetDate, $isTargetHoliday, &$copiedCount) {
             foreach ($sourceRows as $idx => $src) {
                 PanelHargaEntry::create([
                     'entry_date' => $targetDate,
                     'sort_order' => $idx + 1,
-                    'status_kirim' => 'Belum',
+                    'status_kirim' => $isTargetHoliday ? 'Libur' : 'Belum',
                     'nama_usaha' => $src->nama_usaha,
                     'location_name' => $src->location_name,
                     'location' => $src->location,
@@ -106,7 +103,9 @@ class HargaPanganAutoCopyCommand extends Command
             }
         });
 
-        $summary = "Berhasil menyalin {$copiedCount} baris dari {$sourceDate} ke {$targetDate}.";
+        $summary = $isTargetHoliday
+            ? "Hari libur ({$targetHoliday['reason']}): Menyalin {$copiedCount} baris dari {$sourceDate} ke {$targetDate} (status Libur, tidak dikirim ke Bapanas)."
+            : "Berhasil menyalin {$copiedCount} baris dari {$sourceDate} ke {$targetDate}.";
         $setting->update([
             'last_auto_copy_date' => $todayWib,
             'last_auto_copy_at' => now(),

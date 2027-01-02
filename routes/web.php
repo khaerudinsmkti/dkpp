@@ -689,6 +689,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/logs-bulk/monthly', [\App\Http\Controllers\PanelHargaController::class, 'destroyMonthlyLogs'])
             ->middleware('module.permission:panel_harga,delete')
             ->name('logs.destroy-monthly');
+        Route::post('/holidays', [\App\Http\Controllers\PanelHargaController::class, 'storeHoliday'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('holidays.store');
+        Route::post('/holidays/sync', [\App\Http\Controllers\PanelHargaController::class, 'syncHolidays'])
+            ->middleware('module.permission:panel_harga,create')
+            ->name('holidays.sync');
+        Route::post('/holidays/{holiday}/toggle', [\App\Http\Controllers\PanelHargaController::class, 'toggleHoliday'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('holidays.toggle');
+        Route::delete('/holidays/{holiday}', [\App\Http\Controllers\PanelHargaController::class, 'destroyHoliday'])
+            ->middleware('module.permission:panel_harga,delete')
+            ->name('holidays.destroy');
     });
 
     // Modul Tabel Harga Pangan Harian (Editable Spreadsheet + Kirim Langsung ke API Bapanas)
@@ -708,6 +720,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/entries/{entry}/send', [\App\Http\Controllers\HargaPanganController::class, 'sendEntry'])
             ->middleware('module.permission:panel_harga,create')
             ->name('entries.send');
+        Route::post('/set-holiday-zero', [\App\Http\Controllers\HargaPanganController::class, 'setHolidayZero'])
+            ->middleware('module.permission:panel_harga,update')
+            ->name('set-holiday-zero');
         Route::get('/export', [\App\Http\Controllers\HargaPanganController::class, 'exportExcel'])
             ->middleware('module.permission:panel_harga,import_export')
             ->name('export');

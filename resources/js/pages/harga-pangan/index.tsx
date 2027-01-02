@@ -104,6 +104,12 @@ interface AutoCopySettingInfo {
     last_summary: string | null;
 }
 
+interface HolidayStatusInfo {
+    is_holiday: boolean;
+    type: string | null;
+    reason: string | null;
+}
+
 interface PageProps {
     selectedDate: string;
     previousDate: string | null;
@@ -113,6 +119,7 @@ interface PageProps {
     masterKomoditas: KomoditasMaster[];
     tokenStatus: TokenStatusInfo;
     autoCopySetting?: AutoCopySettingInfo;
+    holidayStatus?: HolidayStatusInfo;
 }
 
 function getXsrfToken(): string {
@@ -194,7 +201,13 @@ export default function HargaPanganIndex({
         last_at: null,
         last_summary: null,
     },
+    holidayStatus = {
+        is_holiday: false,
+        type: null,
+        reason: null,
+    },
 }: PageProps) {
+    const isHolidayBlocked = Boolean(holidayStatus?.is_holiday);
     const toEditableRows = (list: EntryRecord[]): EditableRow[] =>
         list.map((e, idx) => ({
             ...e,
@@ -564,6 +577,13 @@ export default function HargaPanganIndex({
     // KIRIM DATA DARI TABEL KE API BAPANAS
     // =========================================================================
     const runSendToApi = async (onlyFailed = false) => {
+        if (isHolidayBlocked) {
+            toast.error(
+                `Pengiriman ke API Bapanas diblokir karena ${holidayStatus.reason}. Mulai tahun 2027 hanya mengirim pada hari kerja (Senin–Jumat).`
+            );
+            return;
+        }
+
         if (!tokenStatus.has_token) {
             toast.error(
                 'Token Bearer Panel Harga belum diatur. Silakan atur token terlebih dahulu di menu Panel Harga (Bapanas).'
@@ -978,6 +998,42 @@ export default function HargaPanganIndex({
                     </CardContent>
                 </Card>
 
+                {/* BANNER HARI LIBUR BAPANAS (2027+ SABTU/MINGGU/TANGGAL MERAH) */}
+                {isHolidayBlocked && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50/90 px-4 py-3 text-xs text-rose-950 shadow-2xs dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">
+                        <div className="flex items-start gap-2.5">
+                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                            <div>
+                                <div className="font-extrabold text-rose-900 dark:text-rose-200">
+                                    Pengiriman ke API Bapanas Diblokir &mdash;{' '}
+                                    {holidayStatus.reason}
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-rose-800/90 dark:text-rose-300">
+                                    Mulai tahun 2027, pengiriman data hanya
+                                    berlaku pada hari kerja (Senin&ndash;Jumat).
+                                    Pada Sabtu, Minggu, dan Tanggal Merah tidak
+                                    dilakukan pengiriman; harga komoditas tetap
+                                    dibiarkan mengikuti hari kerja sebelumnya
+                                    untuk memudahkan salin data di hari
+                                    berikutnya.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link href="/panel-harga">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 border-rose-300 bg-white text-xs font-bold text-rose-800 hover:bg-rose-100"
+                                >
+                                    Kelola Tanggal Merah
+                                </Button>
+                            </Link>
+                        </div>
+                    </div>
+                )}
+
                 {/* LIVE PROGRESS BAR SAAT KIRIM */}
                 {sendProgress && (
                     <div className="rounded-xl border border-teal-200 bg-white p-3.5 shadow-2xs dark:border-teal-900 dark:bg-neutral-900">
@@ -1126,7 +1182,7 @@ export default function HargaPanganIndex({
                                     </Button>
                                 ) : (
                                     <>
-                                        {summary.gagal > 0 && (
+                                        {summary.gagal > 0 && !isHolidayBlocked && (
                                             <Button
                                                 type="button"
                                                 size="sm"
@@ -1143,13 +1199,26 @@ export default function HargaPanganIndex({
                                         <Button
                                             type="button"
                                             size="sm"
-                                            disabled={summary.selected === 0}
+                                            disabled={
+                                                isHolidayBlocked ||
+                                                summary.selected === 0
+                                            }
                                             onClick={() => runSendToApi(false)}
-                                            className="h-8 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
+                                            title={
+                                                isHolidayBlocked
+                                                    ? `Diblokir: ${holidayStatus.reason}`
+                                                    : 'Kirim baris terpilih ke API Bapanas'
+                                            }
+                                            className={`h-8 gap-1.5 text-xs font-bold text-white ${
+                                                isHolidayBlocked
+                                                    ? 'bg-neutral-400 cursor-not-allowed'
+                                                    : 'bg-[#006565] hover:bg-[#005252]'
+                                            }`}
                                         >
                                             <Send className="size-3.5" />
-                                            Kirim ke API Bapanas (
-                                            {summary.selected})
+                                            {isHolidayBlocked
+                                                ? 'Kirim Diblokir (Hari Libur)'
+                                                : `Kirim ke API Bapanas (${summary.selected})`}
                                         </Button>
                                     </>
                                 )}

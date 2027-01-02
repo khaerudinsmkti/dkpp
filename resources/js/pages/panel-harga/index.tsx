@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import {
     AlertTriangle,
+    Calendar,
     CheckCircle2,
     ChevronDown,
     ChevronRight,
@@ -140,6 +141,19 @@ interface PaginatedSyncedConsumerPrices {
     to: number | null;
 }
 
+interface BapanasHolidayItem {
+    id: number;
+    holiday_date: string;
+    name: string;
+    is_active: boolean;
+}
+
+interface HolidayStatusInfo {
+    is_holiday: boolean;
+    type: string | null;
+    reason: string | null;
+}
+
 interface PageProps {
     setting: SettingInfo;
     markets?: MarketOption[];
@@ -148,6 +162,8 @@ interface PageProps {
     availableLogMonths?: string[];
     syncedConsumerPrices?: PaginatedSyncedConsumerPrices;
     consumerPerPage?: number;
+    holidays?: BapanasHolidayItem[];
+    todayHolidayStatus?: HolidayStatusInfo;
     statistics: {
         total_logs: number;
         today_count: number;
@@ -202,8 +218,128 @@ export default function PanelHargaIndex({
     availableLogMonths = [],
     syncedConsumerPrices,
     consumerPerPage = 10,
+    holidays = [],
+    todayHolidayStatus = { is_holiday: false, type: null, reason: null },
     statistics: initialStats,
 }: PageProps) {
+    // =========================================================================
+    // TABULASI FITUR PANEL HARGA (BAPANAS)
+    // =========================================================================
+    type PanelHargaTab =
+        | 'sync-consumer'
+        | 'auto-send'
+        | 'holidays'
+        | 'upload-excel'
+        | 'logs';
+
+    const [activeTab, setActiveTab] = useState<PanelHargaTab>(() => {
+        if (typeof window !== 'undefined') {
+            const sp = new URLSearchParams(window.location.search);
+            const t = sp.get('tab');
+            if (
+                t === 'sync-consumer' ||
+                t === 'auto-send' ||
+                t === 'holidays' ||
+                t === 'upload-excel' ||
+                t === 'logs'
+            ) {
+                return t;
+            }
+            if (sp.has('consumer_page') || sp.has('consumer_per_page')) {
+                return 'sync-consumer';
+            }
+        }
+        return 'sync-consumer';
+    });
+
+    const handleSelectTab = (tab: PanelHargaTab) => {
+        setActiveTab(tab);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', tab);
+            window.history.replaceState({}, '', url.toString());
+        }
+    };
+
+    // =========================================================================
+    // KALENDER TANGGAL MERAH (ATURAN HARI KERJA 2027+)
+    // =========================================================================
+    const [newHolidayDate, setNewHolidayDate] = useState('2027-01-01');
+    const [newHolidayName, setNewHolidayName] = useState('');
+    const [isSavingHoliday, setIsSavingHoliday] = useState(false);
+    const [syncHolidayYear, setSyncHolidayYear] = useState<number>(2027);
+    const [isSyncingHolidays, setIsSyncingHolidays] = useState(false);
+
+    const handleSyncHolidays = () => {
+        setIsSyncingHolidays(true);
+        router.post(
+            '/panel-harga/holidays/sync',
+            { year: syncHolidayYear },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        `Sinkronisasi hari libur nasional tahun ${syncHolidayYear} selesai.`
+                    );
+                },
+                onError: (errs) => {
+                    toast.error(
+                        (errs as Record<string, string>)?.error ||
+                            `Gagal menyinkronkan hari libur tahun ${syncHolidayYear}.`
+                    );
+                },
+                onFinish: () => setIsSyncingHolidays(false),
+            }
+        );
+    };
+
+    const handleAddHoliday = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newHolidayDate || !newHolidayName.trim()) {
+            toast.error('Tanggal dan nama hari libur wajib diisi.');
+            return;
+        }
+        setIsSavingHoliday(true);
+        router.post(
+            '/panel-harga/holidays',
+            {
+                holiday_date: newHolidayDate,
+                name: newHolidayName.trim(),
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success('Tanggal merah berhasil ditambahkan.');
+                    setNewHolidayName('');
+                },
+                onError: () => toast.error('Gagal menyimpan tanggal merah.'),
+                onFinish: () => setIsSavingHoliday(false),
+            }
+        );
+    };
+
+    const handleToggleHoliday = (h: BapanasHolidayItem) => {
+        router.post(
+            `/panel-harga/holidays/${h.id}/toggle`,
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => toast.success('Status tanggal merah diperbarui.'),
+                onError: () => toast.error('Gagal mengubah status tanggal merah.'),
+            }
+        );
+    };
+
+    const handleDeleteHoliday = (h: BapanasHolidayItem) => {
+        if (!window.confirm(`Hapus tanggal merah ${h.holiday_date} (${h.name})?`)) {
+            return;
+        }
+        router.delete(`/panel-harga/holidays/${h.id}`, {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Tanggal merah dihapus.'),
+            onError: () => toast.error('Gagal menghapus tanggal merah.'),
+        });
+    };
     // =========================================================================
     // TOKEN SETTING MODAL STATE
     // =========================================================================
@@ -1016,7 +1152,91 @@ export default function PanelHargaIndex({
                     </div>
                 )}
 
+                {/* TABULASI FITUR PANEL HARGA PANGAN (BAPANAS) */}
+                <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
+                    {(
+                        [
+                            {
+                                id: 'sync-consumer' as const,
+                                label: 'Sync Harga Konsumen',
+                                icon: Download,
+                                dot: setting.auto_sync_consumer_enabled,
+                                count: null as number | null,
+                            },
+                            {
+                                id: 'auto-send' as const,
+                                label: 'Kirim Otomatis Harian',
+                                icon: Clock,
+                                dot: setting.auto_send_enabled,
+                                count: null as number | null,
+                            },
+                            {
+                                id: 'holidays' as const,
+                                label: 'Tanggal Merah (2027+)',
+                                icon: Calendar,
+                                dot: todayHolidayStatus.is_holiday,
+                                count: holidays.filter((h) => h.is_active).length,
+                            },
+                            {
+                                id: 'upload-excel' as const,
+                                label: 'Upload & Kirim Excel',
+                                icon: FileSpreadsheet,
+                                dot: false,
+                                count: null as number | null,
+                            },
+                            {
+                                id: 'logs' as const,
+                                label: 'Riwayat Log',
+                                icon: Send,
+                                dot: false,
+                                count: logs.length,
+                            },
+                        ] as const
+                    ).map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => handleSelectTab(tab.id)}
+                                className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                                    isActive
+                                        ? 'bg-[#006565] text-white shadow-xs'
+                                        : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                                }`}
+                            >
+                                <Icon className="size-3.5 shrink-0" />
+                                <span className="whitespace-nowrap">{tab.label}</span>
+                                {tab.dot && (
+                                    <span
+                                        className={`size-2 rounded-full ${
+                                            isActive
+                                                ? 'bg-emerald-300'
+                                                : tab.id === 'holidays'
+                                                  ? 'bg-rose-500'
+                                                  : 'bg-emerald-500'
+                                        }`}
+                                    />
+                                )}
+                                {tab.count !== null && (
+                                    <span
+                                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                            isActive
+                                                ? 'bg-white/20 text-white'
+                                                : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+                                        }`}
+                                    >
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+
                 {/* CARD 0: KIRIM OTOMATIS HARIAN (RANDOM 06:00-07:00 WIB) */}
+                {activeTab === 'auto-send' && (
                 <Card className="border-teal-200/80 bg-gradient-to-br from-white via-teal-50/20 to-sky-50/20 shadow-xs dark:border-teal-900/60 dark:from-neutral-900">
                     <CardHeader className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1175,8 +1395,187 @@ export default function PanelHargaIndex({
                         </form>
                     </CardContent>
                 </Card>
+                )}
+
+                {/* CARD 0A2: KALENDER TANGGAL MERAH & ATURAN HARI KERJA 2027+ */}
+                {activeTab === 'holidays' && (
+                <Card className="border-rose-200/80 bg-gradient-to-br from-white via-rose-50/20 to-amber-50/20 shadow-xs dark:border-rose-900/60 dark:from-neutral-900">
+                    <CardHeader className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <div className="flex size-8 items-center justify-center rounded-lg bg-rose-700 text-white">
+                                    <Calendar className="size-4" />
+                                </div>
+                                <div>
+                                    <CardTitle className="text-sm font-extrabold text-rose-900 dark:text-rose-300">
+                                        Kalender Tanggal Merah &amp; Hari Libur Bapanas (Mulai 2027)
+                                    </CardTitle>
+                                    <p className="text-[11px] text-neutral-500">
+                                        Mulai tahun 2027, pengiriman ke API Bapanas hanya dilakukan pada <strong>hari kerja (Senin&ndash;Jumat)</strong>. Pada <strong>Sabtu, Minggu, dan Tanggal Merah</strong>, pengiriman otomatis &amp; manual diblokir penuh dan harga komoditas tetap dibiarkan mengikuti hari kerja sebelumnya.
+                                    </p>
+                                </div>
+                            </div>
+                            <Badge
+                                className={
+                                    todayHolidayStatus.is_holiday
+                                        ? 'bg-rose-100 text-xs font-bold text-rose-800'
+                                        : 'bg-emerald-100 text-xs font-bold text-emerald-800'
+                                }
+                            >
+                                {todayHolidayStatus.is_holiday
+                                    ? `Hari Ini Libur: ${todayHolidayStatus.reason}`
+                                    : 'Hari Ini: Hari Kerja (Boleh Kirim)'}
+                            </Badge>
+                        </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4 p-4">
+                        {/* Bar Sinkronisasi Otomatis Hari Libur Nasional (SKB 3 Menteri) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-rose-200/80 bg-white/90 px-3.5 py-2.5 dark:border-rose-900/50 dark:bg-neutral-900/80">
+                            <div className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                                <strong className="text-rose-900 dark:text-rose-300">
+                                    Sinkron Otomatis Libur Nasional &amp; Cuti Bersama (SKB 3 Menteri):
+                                </strong>{' '}
+                                Tarik daftar tanggal merah berdasarkan tahun tanpa menghapus tanggal manual yang sudah ditambahkan.
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <select
+                                    value={syncHolidayYear}
+                                    onChange={(e) => setSyncHolidayYear(Number(e.target.value))}
+                                    disabled={isSyncingHolidays}
+                                    className="h-8 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-bold text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+                                >
+                                    {[2026, 2027, 2028, 2029, 2030].map((yr) => (
+                                        <option key={yr} value={yr}>
+                                            Tahun {yr}
+                                        </option>
+                                    ))}
+                                </select>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isSyncingHolidays}
+                                    onClick={handleSyncHolidays}
+                                    className="h-8 gap-1.5 bg-[#006565] text-xs font-bold text-white hover:bg-[#005252]"
+                                >
+                                    {isSyncingHolidays ? (
+                                        <Loader2 className="size-3.5 animate-spin" />
+                                    ) : (
+                                        <RefreshCw className="size-3.5" />
+                                    )}
+                                    Sinkron Libur Nasional
+                                </Button>
+                            </div>
+                        </div>
+
+                        <form
+                            onSubmit={handleAddHoliday}
+                            className="grid gap-2.5 sm:grid-cols-12 sm:items-end"
+                        >
+                            <div className="space-y-1 sm:col-span-3">
+                                <Label className="text-[11px] font-bold">
+                                    Tanggal Merah
+                                </Label>
+                                <Input
+                                    type="date"
+                                    value={newHolidayDate}
+                                    onChange={(e) => setNewHolidayDate(e.target.value)}
+                                    required
+                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                />
+                            </div>
+                            <div className="space-y-1 sm:col-span-6">
+                                <Label className="text-[11px] font-bold">
+                                    Keterangan Hari Libur / Cuti Bersama
+                                </Label>
+                                <Input
+                                    type="text"
+                                    placeholder="Contoh: Cuti Bersama Idul Fitri 1448 H"
+                                    value={newHolidayName}
+                                    onChange={(e) => setNewHolidayName(e.target.value)}
+                                    required
+                                    className="h-9 bg-white text-xs dark:bg-neutral-900"
+                                />
+                            </div>
+                            <div className="sm:col-span-3">
+                                <Button
+                                    type="submit"
+                                    disabled={isSavingHoliday}
+                                    className="h-9 w-full bg-rose-700 text-xs font-bold text-white hover:bg-rose-800"
+                                >
+                                    {isSavingHoliday && (
+                                        <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                                    )}
+                                    Tambah Tanggal Merah
+                                </Button>
+                            </div>
+                        </form>
+
+                        <div className="max-h-56 overflow-y-auto rounded-lg border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+                            <table className="w-full text-left text-xs">
+                                <thead className="sticky top-0 bg-neutral-50 text-[11px] font-bold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                                    <tr className="border-b">
+                                        <th className="px-3 py-2">Tanggal</th>
+                                        <th className="px-3 py-2">Keterangan Hari Libur</th>
+                                        <th className="px-3 py-2 text-center">Status</th>
+                                        <th className="px-3 py-2 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                                    {holidays.length === 0 ? (
+                                        <tr>
+                                            <td
+                                                colSpan={4}
+                                                className="px-3 py-4 text-center text-neutral-400"
+                                            >
+                                                Belum ada daftar tanggal merah.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        holidays.map((h) => (
+                                            <tr key={h.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40">
+                                                <td className="px-3 py-1.5 font-mono font-bold text-neutral-800 dark:text-neutral-200 whitespace-nowrap">
+                                                    {h.holiday_date}
+                                                </td>
+                                                <td className="px-3 py-1.5 text-neutral-700 dark:text-neutral-300">
+                                                    {h.name}
+                                                </td>
+                                                <td className="px-3 py-1.5 text-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleToggleHoliday(h)}
+                                                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold cursor-pointer ${
+                                                            h.is_active
+                                                                ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                                                                : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
+                                                        }`}
+                                                    >
+                                                        {h.is_active ? 'Aktif' : 'Nonaktif'}
+                                                    </button>
+                                                </td>
+                                                <td className="px-3 py-1.5 text-right">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        onClick={() => handleDeleteHoliday(h)}
+                                                        className="h-7 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                                    >
+                                                        <Trash2 className="size-3.5" />
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </CardContent>
+                </Card>
+                )}
 
                 {/* CARD 0B: TARIK & SINKRONKAN RATA-RATA BAPANAS -> HARGA KONSUMEN */}
+                {activeTab === 'sync-consumer' && (
                 <Card className="border-sky-200/80 bg-gradient-to-br from-white via-sky-50/20 to-teal-50/20 shadow-xs dark:border-sky-900/60 dark:from-neutral-900">
                     <CardHeader className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1554,8 +1953,10 @@ export default function PanelHargaIndex({
                         )}
                     </CardContent>
                 </Card>
+                )}
 
                 {/* CARD 1: UPLOAD EXCEL & PREVIEW */}
+                {activeTab === 'upload-excel' && (
                 <Card className="border-2 border-[#006565]/40 shadow-xs">
                     <CardHeader className="border-b border-neutral-100 pb-4 dark:border-neutral-800">
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2022,8 +2423,10 @@ export default function PanelHargaIndex({
                         )}
                     </CardContent>
                 </Card>
+                )}
 
                 {/* CARD 2: RIWAYAT LOG PENGIRIMAN */}
+                {activeTab === 'logs' && (
                 <Card className="border-sidebar-border/70 shadow-xs">
                     <CardHeader className="border-b border-neutral-100 pb-4 dark:border-neutral-800">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2240,6 +2643,7 @@ export default function PanelHargaIndex({
                         />
                     </CardContent>
                 </Card>
+                )}
 
                 {/* DIALOG PENGATURAN TOKEN TERENKRIPSI */}
                 <Dialog open={tokenModalOpen} onOpenChange={setTokenModalOpen}>

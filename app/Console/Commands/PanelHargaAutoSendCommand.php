@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Http\Controllers\PanelHargaController;
+use App\Models\BapanasHoliday;
 use App\Models\PanelHargaEntry;
 use App\Models\PanelHargaLog;
 use App\Models\PanelHargaSetting;
@@ -32,6 +33,23 @@ class PanelHargaAutoSendCommand extends Command
 
         $nowWib = now('Asia/Jakarta');
         $todayWib = $nowWib->toDateString();
+
+        // Aturan mulai 2027: Sabtu, Minggu, dan Tanggal Merah TIDAK kirim ke Bapanas (harga dibiarkan, tidak diubah ke 0)
+        $holidayCheck = BapanasHoliday::checkDate($todayWib);
+        if ($holidayCheck['is_holiday']) {
+            $summary = "Dilewati ({$holidayCheck['reason']}): Tidak mengirim ke API Bapanas (hari libur, harga komoditas tetap mengikuti hari kerja sebelumnya).";
+            $setting->update([
+                'last_auto_send_date' => $todayWib,
+                'last_auto_send_at' => now(),
+                'last_auto_send_summary' => $summary,
+                'next_auto_send_at' => $setting->auto_send_enabled
+                    ? $setting->generateNextRandomSchedule($nowWib, true)
+                    : null,
+            ]);
+            $this->info($summary);
+
+            return self::SUCCESS;
+        }
 
         if (! $force) {
             // Jika hari ini sudah pernah dikirim otomatis, pastikan jadwal besok sudah terisi
@@ -79,12 +97,9 @@ class PanelHargaAutoSendCommand extends Command
         $hasTodayData = PanelHargaEntry::whereDate('entry_date', $todayWib)->exists();
 
         if (! $hasTodayData && $setting->auto_copy_if_empty) {
-            $prevDateRow = PanelHargaEntry::whereDate('entry_date', '<', $todayWib)
-                ->orderByDesc('entry_date')
-                ->first();
+            $copiedFromDate = BapanasHoliday::findLastWorkingDaySourceDate($todayWib, false);
 
-            if ($prevDateRow?->entry_date) {
-                $copiedFromDate = $prevDateRow->entry_date->format('Y-m-d');
+            if ($copiedFromDate) {
                 $sourceRows = PanelHargaEntry::whereDate('entry_date', $copiedFromDate)
                     ->orderBy('sort_order')
                     ->orderBy('id')

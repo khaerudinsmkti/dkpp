@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BapanasHoliday;
 use App\Models\PanelHargaEntry;
 use App\Models\PanelHargaLog;
 use App\Models\PanelHargaSetting;
@@ -48,12 +49,8 @@ class HargaPanganController extends Controller
             ])
             ->values();
 
-        $previousDateRow = PanelHargaEntry::query()
-            ->whereDate('entry_date', '<', $requestedDate)
-            ->orderByDesc('entry_date')
-            ->first();
-
-        $previousDate = $previousDateRow?->entry_date?->format('Y-m-d');
+        $previousDate = BapanasHoliday::findLastWorkingDaySourceDate($requestedDate, false);
+        $holidayStatus = BapanasHoliday::checkDate($requestedDate);
 
         $previousAverages = [];
         if ($previousDate) {
@@ -101,6 +98,7 @@ class HargaPanganController extends Controller
             'masterKomoditas' => PanelHargaController::MASTER_KOMODITAS,
             'tokenStatus' => $tokenStatus,
             'autoCopySetting' => $autoCopySetting,
+            'holidayStatus' => $holidayStatus,
         ]);
     }
 
@@ -200,10 +198,7 @@ class HargaPanganController extends Controller
         $sourceDate = $validated['source_date'] ?? null;
 
         if (! $sourceDate) {
-            $prev = PanelHargaEntry::whereDate('entry_date', '<', $targetDate)
-                ->orderByDesc('entry_date')
-                ->first();
-            $sourceDate = $prev?->entry_date?->format('Y-m-d');
+            $sourceDate = BapanasHoliday::findLastWorkingDaySourceDate($targetDate, false);
         }
 
         if (! $sourceDate) {
@@ -231,8 +226,10 @@ class HargaPanganController extends Controller
 
         $replace = (bool) ($validated['replace_existing'] ?? false);
         $userId = $request->user()?->id;
+        $targetHoliday = BapanasHoliday::checkDate($targetDate);
+        $isTargetHoliday = $targetHoliday['is_holiday'];
 
-        DB::transaction(function () use ($sourceRows, $targetDate, $replace, $userId) {
+        DB::transaction(function () use ($sourceRows, $targetDate, $replace, $userId, $isTargetHoliday) {
             if ($replace) {
                 PanelHargaEntry::whereDate('entry_date', $targetDate)->delete();
             }
@@ -243,7 +240,7 @@ class HargaPanganController extends Controller
                 PanelHargaEntry::create([
                     'entry_date' => $targetDate,
                     'sort_order' => $maxOrder + $idx + 1,
-                    'status_kirim' => 'Belum',
+                    'status_kirim' => $isTargetHoliday ? 'Libur' : 'Belum',
                     'nama_usaha' => $src->nama_usaha,
                     'location_name' => $src->location_name,
                     'location' => $src->location,
@@ -256,13 +253,88 @@ class HargaPanganController extends Controller
             }
         });
 
+        $msg = $isTargetHoliday
+            ? "Tanggal {$targetDate} adalah {$targetHoliday['reason']}. Berhasil menyalin {$sourceRows->count()} data pedagang dari {$sourceDate} (status Libur, tidak dikirim ke Bapanas)."
+            : "Berhasil menyalin {$sourceRows->count()} data pedagang dari tanggal {$sourceDate} ke {$targetDate}.";
+
         return redirect()
             ->route('harga-pangan.index', ['date' => $targetDate])
-            ->with('success', "Berhasil menyalin {$sourceRows->count()} data pedagang dari tanggal {$sourceDate} ke {$targetDate}.");
+            ->with('success', $msg);
+    }
+
+    public function setHolidayZero(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'entry_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        $targetDate = $validated['entry_date'];
+        $holidayCheck = BapanasHoliday::checkDate($targetDate);
+
+        if (! $holidayCheck['is_holiday']) {
+            return back()->withErrors([
+                'error' => "Tanggal {$targetDate} adalah hari kerja, bukan Sabtu/Minggu/Tanggal Merah.",
+            ]);
+        }
+
+        $zeroPrices = BapanasHoliday::zeroPricesMap();
+        $userId = $request->user()?->id;
+        $existing = PanelHargaEntry::whereDate('entry_date', $targetDate)->get();
+
+        if ($existing->isNotEmpty()) {
+            foreach ($existing as $row) {
+                $row->update([
+                    'prices' => $zeroPrices,
+                    'status_kirim' => 'Libur',
+                    'updated_by' => $userId,
+                ]);
+            }
+            $count = $existing->count();
+        } else {
+            $sourceDate = BapanasHoliday::findLastWorkingDaySourceDate($targetDate, false);
+            if (! $sourceDate) {
+                return back()->withErrors([
+                    'error' => 'Belum ada daftar pedagang dari hari kerja sebelumnya untuk di-set 0.',
+                ]);
+            }
+            $sourceRows = PanelHargaEntry::whereDate('entry_date', $sourceDate)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+            foreach ($sourceRows as $idx => $src) {
+                PanelHargaEntry::create([
+                    'entry_date' => $targetDate,
+                    'sort_order' => $idx + 1,
+                    'status_kirim' => 'Libur',
+                    'nama_usaha' => $src->nama_usaha,
+                    'location_name' => $src->location_name,
+                    'location' => $src->location,
+                    'responden_name' => $src->responden_name,
+                    'responden_phone' => $src->responden_phone,
+                    'alasan_laporan' => $src->alasan_laporan,
+                    'prices' => $zeroPrices,
+                    'updated_by' => $userId,
+                ]);
+            }
+            $count = $sourceRows->count();
+        }
+
+        return redirect()
+            ->route('harga-pangan.index', ['date' => $targetDate])
+            ->with('success', "Berhasil mengatur harga seluruh komoditas menjadi 0 pada {$count} pedagang untuk {$holidayCheck['reason']} ({$targetDate}).");
     }
 
     public function sendEntry(Request $request, PanelHargaEntry $entry): JsonResponse
     {
+        $entryDateStr = $entry->entry_date?->format('Y-m-d') ?? now('Asia/Jakarta')->toDateString();
+        $holidayCheck = BapanasHoliday::checkDate($entryDateStr);
+        if ($holidayCheck['is_holiday']) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Pengiriman ke API Bapanas diblokir karena tanggal {$entryDateStr} adalah {$holidayCheck['reason']}. Mulai tahun 2027 pengiriman hanya dilakukan pada hari kerja (Senin–Jumat).",
+            ], 422);
+        }
+
         $batchCode = trim((string) $request->input('batch_code', ''))
             ?: 'HP-'.now()->format('Ymd-His');
 
