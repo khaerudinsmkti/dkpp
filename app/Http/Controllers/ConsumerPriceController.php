@@ -1341,6 +1341,9 @@ class ConsumerPriceController extends Controller
             $yoyChangePct = ($yearlyAvg !== null && $prevYearAvg !== null && $prevYearAvg > 0)
                 ? round((($yearlyAvg - $prevYearAvg) / $prevYearAvg) * 100, 2)
                 : null;
+            $hetDiffPct = ($yearlyAvg !== null && $currentHetPrice !== null && $currentHetPrice > 0)
+                ? round((($yearlyAvg - $currentHetPrice) / $currentHetPrice) * 100, 2)
+                : null;
 
             $commodityRows[] = [
                 'id' => $c->id,
@@ -1354,6 +1357,7 @@ class ConsumerPriceController extends Controller
                 'yearly_average' => $yearlyAvg,
                 'prev_year_average' => $prevYearAvg,
                 'yoy_change_pct' => $yoyChangePct,
+                'het_diff_pct' => $hetDiffPct,
             ];
         }
 

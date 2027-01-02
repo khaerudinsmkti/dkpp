@@ -1488,6 +1488,25 @@ class SimpleExcelService
             $sheetXml .= '</row>';
             $rowNum++;
 
+            // 2b. % Naik/Turun vs HET/HAP
+            $sheetXml .= '<row r="'.$rowNum.'" ht="21" customHeight="1">'
+                .'<c r="A'.$rowNum.'" s="5" t="inlineStr"><is><t></t></is></c>'
+                .'<c r="B'.$rowNum.'" s="5" t="inlineStr"><is><t>% Naik/Turun vs HET/HAP</t></is></c>';
+            foreach ($rows as $cIdx => $cRow) {
+                $colLetter = $this->getColumnLetter(3 + $cIdx);
+                $val = $cRow['het_diff_pct'] ?? null;
+                if ($val !== null && is_numeric($val)) {
+                    $pctNum = (float) $val;
+                    $pctText = ($pctNum > 0 ? '+' : '').number_format($pctNum, 2, ',', '.').'%';
+                    $pctStyle = $pctNum > 0 ? 4 : 7;
+                    $sheetXml .= '<c r="'.$colLetter.$rowNum.'" s="'.$pctStyle.'" t="inlineStr"><is><t>'.$pctText.'</t></is></c>';
+                } else {
+                    $sheetXml .= '<c r="'.$colLetter.$rowNum.'" s="5" t="inlineStr"><is><t>-</t></is></c>';
+                }
+            }
+            $sheetXml .= '</row>';
+            $rowNum++;
+
             // 3. Nilai Min
             $sheetXml .= '<row r="'.$rowNum.'" ht="21" customHeight="1">'
                 .'<c r="A'.$rowNum.'" s="5" t="inlineStr"><is><t></t></is></c>'

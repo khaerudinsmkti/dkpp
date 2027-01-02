@@ -276,6 +276,31 @@
                         @endforeach
                     </tr>
                     <tr class="sub-row">
+                        <td colspan="2" class="text-left">% Naik/Turun vs HET/HAP</td>
+                        @foreach($rows as $c)
+                            @php
+                                $hetPct = $c['het_diff_pct'] ?? null;
+                                $hetPctStyle = '';
+                                if ($hetPct !== null) {
+                                    if ($hetPct > 10) {
+                                        $hetPctStyle = 'background-color:#fee2e2;color:#991b1b;';
+                                    } elseif ($hetPct > 0) {
+                                        $hetPctStyle = 'background-color:#fef3c7;color:#92400e;';
+                                    } else {
+                                        $hetPctStyle = 'background-color:#dcfce7;color:#15803d;';
+                                    }
+                                }
+                            @endphp
+                            <td class="text-right" style="{{ $hetPctStyle }}">
+                                @if($hetPct !== null)
+                                    {{ ($hetPct > 0 ? '+' : '').number_format((float) $hetPct, 2, ',', '.').'%' }}
+                                @else
+                                    -
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                    <tr class="sub-row">
                         <td colspan="2" class="text-left">Nilai Min</td>
                         @foreach($rows as $c)
                             <td class="text-right">

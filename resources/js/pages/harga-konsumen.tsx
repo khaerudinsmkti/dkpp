@@ -1013,6 +1013,7 @@ export default function HargaKonsumen({
         yearly_average: number | null;
         prev_year_average?: number | null;
         yoy_change_pct?: number | null;
+        het_diff_pct?: number | null;
     }
 
     interface MonthInfo {
@@ -5165,6 +5166,43 @@ export default function HargaKonsumen({
                                                                 {c.current_het ? formatCurrency(c.current_het) : '-'}
                                                             </td>
                                                         ))}
+                                                        <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
+                                                            -
+                                                        </td>
+                                                    </tr>
+                                                    <tr className="border-b border-slate-200">
+                                                        <td className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-center font-bold text-slate-500 border-r border-slate-200">
+                                                            -
+                                                        </td>
+                                                        <td className="sticky left-[45px] z-20 bg-slate-100 px-4 py-2 border-r-2 border-slate-300 shadow-xs whitespace-nowrap font-black text-slate-700">
+                                                            % Naik/Turun vs HET/HAP
+                                                        </td>
+                                                        {monthlyCommodityRows.map((c) => {
+                                                            const pct =
+                                                                c.het_diff_pct !== null && c.het_diff_pct !== undefined
+                                                                    ? c.het_diff_pct
+                                                                    : c.yearly_average && c.current_het && c.current_het > 0
+                                                                      ? ((c.yearly_average - c.current_het) / c.current_het) * 100
+                                                                      : null;
+                                                            const hasPct = pct !== null && !isNaN(pct);
+                                                            const pctClass = !hasPct
+                                                                ? 'bg-slate-50 text-slate-400'
+                                                                : pct > 10
+                                                                  ? 'bg-rose-100/90 text-rose-800'
+                                                                  : pct > 0
+                                                                    ? 'bg-amber-50/90 text-amber-800'
+                                                                    : 'bg-emerald-50/80 text-emerald-700';
+                                                            return (
+                                                                <td
+                                                                    key={c.id}
+                                                                    className={`px-3 py-2 text-right border-r border-slate-200 font-mono font-bold whitespace-nowrap ${pctClass}`}
+                                                                >
+                                                                    {hasPct
+                                                                        ? `${pct > 0 ? '+' : ''}${pct.toFixed(2).replace('.', ',')}%`
+                                                                        : '-'}
+                                                                </td>
+                                                            );
+                                                        })}
                                                         <td className="sticky right-0 z-20 bg-slate-100 px-3 py-2 text-center border-l-2 border-slate-300 shadow-xs text-slate-400">
                                                             -
                                                         </td>
