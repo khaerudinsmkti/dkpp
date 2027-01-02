@@ -1,7 +1,7 @@
 {
-  "name": "DKPP Indramayu - Bidang KDP",
-  "short_name": "Bidang KDP",
-  "description": "Portal Informasi Bidang KDP",
+  "name": "BIDANG KDP",
+  "short_name": "BIDANG KDP",
+  "description": "Portal Informasi BIDANG KDP",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

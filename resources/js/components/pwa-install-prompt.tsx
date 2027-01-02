@@ -100,7 +100,7 @@ export default function PwaInstallPrompt() {
                             </div>
                             <h4 className="font-bold text-slate-900 dark:text-white">Aplikasi Berhasil Dipasang!</h4>
                             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                                Sekarang Anda dapat mengakses DKPP - Bidang KDP langsung dari layar utama perangkat Anda.
+                                Sekarang Anda dapat mengakses BIDANG KDP langsung dari layar utama perangkat Anda.
                             </p>
                         </div>
                     ) : (
@@ -111,7 +111,7 @@ export default function PwaInstallPrompt() {
                                     {!imgFailed ? (
                                         <img
                                             src={imgSrc}
-                                            alt="Logo DKPP Indramayu"
+                                            alt="Logo BIDANG KDP"
                                             className="h-full w-full object-contain drop-shadow-xs"
                                             onError={handleImgError}
                                         />
@@ -135,7 +135,7 @@ export default function PwaInstallPrompt() {
                                         </span>
                                     </div>
                                     <h3 className="text-sm font-bold text-slate-900 leading-tight dark:text-white mt-0.5">
-                                        Pasang DKPP Indramayu
+                                        Pasang BIDANG KDP
                                     </h3>
                                     <p className="mt-1 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
                                         Akses cepat portal harga & ketahanan pangan langsung dari desktop atau beranda HP Anda layaknya aplikasi asli.
@@ -249,7 +249,7 @@ export default function PwaInstallPrompt() {
                                         2
                                     </div>
                                     <p className="pt-0.5 leading-relaxed">
-                                        Pilih opsi <span className="font-semibold text-slate-900 dark:text-white">"Install DKPP Indramayu"</span> atau <span className="font-semibold text-slate-900 dark:text-white">"Tambahkan ke Layar Utama"</span>.
+                                        Pilih opsi <span className="font-semibold text-slate-900 dark:text-white">"Install BIDANG KDP"</span> atau <span className="font-semibold text-slate-900 dark:text-white">"Tambahkan ke Layar Utama"</span>.
                                     </p>
                                 </div>
                             </div>
